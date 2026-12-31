@@ -59,7 +59,7 @@ def register(mcp):
 
 # ====================================================================
 # 書き戻し＋スライド化（2026-11-14）: catalog-data.js にタグ/メモを足す道具と、
-# 画像を SlideKit の型で PPTX にする道具。dashboardkit.py の register_pptx と同じ末尾ブロック方式。
+# 画像を SlideKit の型で PPTX にする道具。
 #   ・書き戻しは scan.js 80行と同じ形（window.CATALOG= + JSON.stringify(data,null,1) + ;\n・ensure_ascii=False）で控え付き
 #   ・スライドは slide-guard 停止0 の基準（許容色65色・data-font-size≥15px・許可クラスのみ）
 # ====================================================================

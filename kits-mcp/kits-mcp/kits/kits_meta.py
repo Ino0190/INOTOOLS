@@ -1,6 +1,6 @@
 """キット全体の道具: 一覧と検査。
 
-kits_list()     … 12キットの名前・入口・正本の形式・検査コマンドを返す（kits.html と同じ顔ぶれ）
+kits_list()     … 7キットの名前・入口・正本の形式・検査コマンドを返す（kits.html と同じ顔ぶれ）
 kits_check(kit) … そのキットの検査を回し、OK/NG の数と落ちた行を返す
 """
 from __future__ import annotations
@@ -18,20 +18,15 @@ KITS = {
     "CalcKit":      ("index.html", "表計算 .calc.json",                  ["python3", "check.py"]),
     "CaptureKit":   ("index.html", "記録 catalog-data.js",              ["python3", "check.py"]),
     "SlideKit":     ("slide-template.html", "スライド HTML（data-* 属性）", ["python3", "run_check.py"]),
-    "GanttKit":     ("index.html", "工程データ js（TL_ITEMS）",          ["python3", "check.py"]),
-    "DocKit":       ("index.html", "文書 md/html とリンク",             ["python3", "check.py"]),
-    "ResearchKit":  ("index.html", "案件 md（scan.js で読む）",          ["python3", "check.py"]),
-    "DashboardKit": ("demo.html", "ダッシュボード定義 js/json",         ["npm", "test"]),
-    "ClassroomKit": ("teacher-console.html", "名簿・座席 json",          ["python3", "check.py"]),
+    "SketchKit":    ("index.html", "スケッチ・トレース（PNG・SVG）", None),
     "PictureKit":   ("index.html", "画像ライブラリ",                    ["python3", "check.py"]),
-    "ArchKit":      ("gym-demo.html", "構成図データ js（ノード・料金）",      ["node", "archkit-check.js"]),
 }
 
 
 def register(mcp):
     @mcp.tool()
     def kits_list() -> dict:
-        """自作キット12本の名前・入口（index.html の絶対パス）・正本の形式・検査コマンドを返す。"""
+        """自作キット7本の名前・入口（index.html の絶対パス）・正本の形式・検査コマンドを返す。"""
         root = _files.kits_root()
         items = []
         for name, (entry, honbun, cmd) in KITS.items():
@@ -41,7 +36,7 @@ def register(mcp):
                 "entry": str(entry_path),
                 "exists": entry_path.exists(),
                 "canon": honbun,
-                "check": " ".join(cmd),
+                "check": " ".join(cmd) if cmd else None,
             })
         return {"root": str(root), "count": len(items), "kits": items}
 
@@ -51,6 +46,8 @@ def register(mcp):
         if kit not in KITS:
             raise ValueError(f"知らないキット: {kit}（{', '.join(KITS)}）")
         entry, _honbun, cmd = KITS[kit]
+        if cmd is None:
+            return {"kit": kit, "cmd": None, "exit": None, "message": "検査コマンドはありません"}
         cwd = _files.resolve(kit)
         try:
             proc = subprocess.run(

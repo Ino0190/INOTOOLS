@@ -19,9 +19,6 @@ W, H = 1280, 800
 SHOTS = {
     'slidekit':     ('SlideKit/pattern-catalog.html', 4,
                      "document.getElementById('seEdit').click()"),
-    'dashboardkit': ('DashboardKit/gym-demo.html',    6, None),
-    'archkit':      ('ArchKit/gym-demo.html',         6, None),
-    'ganttkit':     ('GanttKit/index.html',           5, None),
     'bezierkit':    ('BezierKit/index.html',          5, None),
     'cadkit':       ('CadKit/index.html#tinrobot',   42, None),
     'capturekit':   ('CaptureKit/assets.html?samples=1',         5, None),

@@ -2,7 +2,7 @@
 
 流儀:
 - 絶対パスはコードに埋めない。相対パスは KITS_ROOT から解く。
-  KITS_ROOT = 環境変数 KITS_ROOT か、無ければ server.py の親フォルダ（＝KiroProjects）。
+  KITS_ROOT = 環境変数 KITS_ROOT か、無ければ 公開ツールを展開したフォルダ。
 - 書く道具は必ず控えを取ってから書く:
   同じフォルダに `<名前>_before_<YYYYMMDD-HHMMSS>.<拡張子>` を残す。
 - 書き込みは KITS_ROOT の下だけ。資格情報フォルダ（~/.aws, ~/.ssh …）は読み書きともに拒む。
@@ -15,8 +15,8 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-# kits/_files.py → parents[2] = KiroProjects（server.py の親フォルダ）
-_DEFAULT_ROOT = Path(__file__).resolve().parents[2]
+# kits/_files.py → parents[3] = 公開ツールのルート
+_DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 
 _BLOCKED = (".aws", ".ssh", ".gnupg", ".config/gcloud")
 

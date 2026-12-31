@@ -258,7 +258,7 @@ def register_icons(mcp):
         kind='資料' で資料用（52個・2026-11-19）だけ、'道具' で BezierKit/CadKit の操作ボタン用だけ。
         group は資料用の群（共通・人と役割・体とコンディション・物流・製造・データと機器・授業とリサーチ）の部分一致。
         返り: icons:[{num,id,name,tags,paths(本数),svg}]・count。write=true で kits-mcp/out/icons/<id>.svg（out_dir 指定可）に書き path を付ける。
-        color（例 '#21537f'）で線・塗りの currentColor をその色に置く＝SlideKit/DashboardKit に貼る色で出す。
+        color（例 '#21537f'）で線・塗りの currentColor をその色に置く＝SlideKit に貼る色で出す。
         SVG は icons.html の「⇩ SVG」と同じ組み方（viewBox 0 0 96 96・既定線幅8）。"""
         icons = _load_icons()
         words = [w.lower() for w in str(query or "").split() if w.strip()]

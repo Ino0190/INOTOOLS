@@ -23,7 +23,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
 from kits import (  # noqa: E402
-    archkit,
     bezierkit,
     bezierkit_cmd,
     cadkit,
@@ -31,13 +30,8 @@ from kits import (  # noqa: E402
     cadkit_slide,
     calckit,
     capturekit,
-    classroomkit,
-    dashboardkit,
-    dockit,
-    ganttkit,
     kits_meta,
     picturekit,
-    researchkit,
     sheetmetal,
     slidekit,
 )
@@ -45,7 +39,7 @@ from kits._chrome import POOL  # noqa: E402
 
 mcp = FastMCP("kits")
 
-for mod in (kits_meta, calckit, bezierkit, bezierkit_cmd, cadkit, cadkit_cmd, cadkit_slide, capturekit, slidekit, ganttkit, dockit, archkit, dashboardkit, researchkit, classroomkit, sheetmetal, picturekit):
+for mod in (kits_meta, calckit, bezierkit, bezierkit_cmd, cadkit, cadkit_cmd, cadkit_slide, capturekit, slidekit, sheetmetal, picturekit):
     mod.register(mcp)
 
 atexit.register(POOL.shutdown)
