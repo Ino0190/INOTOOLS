@@ -21,10 +21,17 @@
     timer = setTimeout(() => show(current + 1, false), Math.max(8500, duration));
   }
 
+  const revisions = {
+    capturekit: 'portfolio-b2ac18125a',
+    calckit: 'cafe-f911a09217',
+    cadkit: 'e9bcb319da',
+    sketchkit: '3765c73229',
+    slidekit: '408bb07f7e',
+  };
+
   function movieUrl(tool) {
-    if (tool === 'capturekit') return 'tools-gallery/capturekit.mp4?v=portfolio-b2ac18125a';
-    const revision = tool === 'calckit' ? '?v=cafe-f911a09217' : '';
-    return 'tools-gallery/' + tool + '.mp4' + revision;
+    const suffix = revisions[tool] ? '?v=' + revisions[tool] : '';
+    return 'tools-gallery/' + tool + '.mp4' + suffix;
   }
 
   function playback() {
@@ -52,7 +59,6 @@
     const name = card.querySelector('h3').textContent;
     const genre = card.querySelector('.genre');
     const source = card.querySelector('img');
-    const isRobot = card.dataset.tool === 'cadkit';
     feature.dataset.tool = card.dataset.tool;
     feature.style.setProperty('--paper', card.style.getPropertyValue('--paper'));
     get('feature-title').textContent = name;
@@ -64,8 +70,8 @@
     action.href = card.querySelector('a').href;
     action.querySelector('span').textContent = card.dataset.tool === 'capturekit' ? '制作画像を見る' : card.dataset.platform === 'mac' ? 'Macでの使い方' : name + 'を開く';
     const image = get('feature-image');
-    image.src = isRobot ? 'tools-gallery/tin-robot.webp' : source.src;
-    image.alt = isRobot ? 'CadKitでモデリングしたブリキのロボット' : source.alt;
+    image.src = source.src;
+    image.alt = source.alt;
     get('position').textContent = format(current + 1);
     video.setAttribute('aria-label', name + 'の操作例');
     get('watch').href = movieUrl(card.dataset.tool);

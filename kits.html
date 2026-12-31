@@ -54,8 +54,9 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 </svg>INO TOOLS</div>
 <nav><a href="index.html">ツール紹介</a><a href="#list">一覧</a></nav>
 </header>
-<div class="wrap"><h1 id="list">7つのツールと使い方</h1><table>
+<div class="wrap"><h1 id="list">8つのツールと使い方</h1><table>
 <tr><th>キット</th><th>ひとこと</th><th>入口</th></tr>
+<tr><td><a href="MovieKit/index.html">MovieKit</a></td><td>録画のカット編集・字幕・拡大・MP4書き出し</td><td><a href="MovieKit/README.md">使い方</a></td></tr>
 <tr><td><a href="SlideKit/slide-template.html">SlideKit</a></td><td>スライドをHTMLで作りPPTXに変換。ブラウザ上で直接編集<span class="sub">（移動・色・表・画像⌘V）</span></td><td><a href="SlideKit/pattern-catalog.html">パターン集</a> </td></tr>
 
 <tr><td><a href="CadKit/index.html">CadKit</a></td><td>ブラウザ3D CAD。スケッチ拘束→押し出し・回転・有機ボディ</td><td></td></tr>
@@ -70,7 +71,9 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 
 
 
-</table><h2 id="slidekit">SlideKit</h2><a href="SlideKit/pattern-catalog.html"><img alt="SlideKit パターンカタログ" class="shot" loading="lazy" src="kits-img/slidekit.png"/></a><p class="desc">スライドをHTMLで書き、python-pptxでPPTXに変換する。全要素が絶対座標のdata属性を持ち、変換後もPowerPointで文字・色を編集できる。ブラウザ側では✏️モードで移動・色・太字・箇条書き・ページ複製まで直接編集でき、編集結果は「変更をコピー」でKiroに貼り戻す。</p><ul class="fx">
+</table>
+<p class="links">作例動画　<a href="tools-gallery/sketchkit.mp4?v=3765c73229">キアゲハの標本画</a>　<a href="tools-gallery/cadkit.mp4?v=e9bcb319da">油圧ショベルの可動モデル</a>　<a href="tools-gallery/slidekit.mp4?v=408bb07f7e">油圧シリンダーの断面図を編集</a></p>
+<h2 id="slidekit">SlideKit</h2><a href="SlideKit/pattern-catalog.html"><img alt="SlideKit パターンカタログ" class="shot" loading="lazy" src="kits-img/slidekit.png"/></a><p class="desc">スライドをHTMLで書き、python-pptxでPPTXに変換する。全要素が絶対座標のdata属性を持ち、変換後もPowerPointで文字・色を編集できる。ブラウザ側では✏️モードで移動・色・太字・箇条書き・ページ複製まで直接編集でき、編集結果は「変更をコピー」でKiroに貼り戻す。</p><ul class="fx">
 <li>雛形コピー→中身差し替えが標準。独自CSSを書かない（PPTX互換が保証される範囲だけ使う）</li>
 <li>選択した文字枠の中をドラッグすると文字列を選択。枠線のドラッグでボックスを移動できます。</li>
 <li>PowerPointネイティブ箇条書き（Enterでマーカー継続・Tabでレベル送り）</li>
@@ -97,7 +100,7 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 <li>編集JSONに選択・レイヤーの編集範囲を添えてAIに渡す。MCPから範囲内の文字・アンカー・配色・整列を変更できる。</li>
 <li>AIの修正案を元の原稿で見比べて採用できる。受け渡し後に同じ図形を編集した場合は競合箇所を表示する。</li>
 <li>白いカード上の文字のコントラストを検査し、資料の色を使った修正案を採用前に見比べられる。</li>
-<li>ライブラリ（paper.js・opentype.js・pdf.js）と日本語フォント12本（Noto Sans/Serif CJK JP は日本語サブセット・ほか8書体）は vendor/ に同梱。外部参照ゼロ、ネットがなくても文字まで出る</li>
+<li>ライブラリ（paper.js・opentype.js・pdf.js）と日本語フォント12本（WOFF形式、計40.8 MB）は vendor/ に同梱。外部参照ゼロ、ネットがなくても文字まで出る</li>
 
 <li>幅ツール・シェイプビルダー・スムーズ・単純化・クリッピングマスク・ロックを基準に整列（FreeHand流）</li>
 <li>アイコンカタログ178個同梱（資料用52＝共通・人と役割・体とコンディション・物流・製造・データと機器・授業とリサーチ／道具用126）。カタログ⇄本体を往復して図案を編集できる。kits-mcp の <code>bezierkit_icons</code> で名前・タグから引いてスライドの色で SVG に、<code>bezierkit_illust_check</code> で Kiro が描いた SVG が PPTX に図形のまま渡るかを検査</li>
@@ -129,7 +132,7 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 <li>画像の中の文字で検索（macOS Visionでオフライン文字認識）。最後に撮ったもの・今日の分・保存先の入口。Snagit経由の印</li>
 <li>ホットキーは ⌃⇧⌘C 推奨（⇧⌘C は Snagit が常駐していると取られる）</li>
 <li>アプリ別の絞り込み（Snagit のウインドウ名からアプリを取り出して件数順のチップ・上位10＋ほか N）。kits-mcp から <code>capturekit_tag</code>（タグ・グループ・メモを控え付きで書く）と <code>capturekit_to_slide</code>（画像を SlideKit の型で PPTX に・guard 停止0）</li>
-</ul><p class="links"><a href="CaptureKit/index.html">カタログ</a></p><h2 id="picturekit">PictureKit</h2><p class="desc">Lightroom／Photoshopから日常の写真作業を移すRAW現像・画像編集Kit。RAWをローカルで開き、非破壊recipeで補正してフルサイズJPEGへ書き出す。<b>RAW現像用のローカルサーバー</b>: RAWのデコードにPython（rawpy）が要るので、手元で <code>.venv</code> を起こして <code>127.0.0.1</code> だけで動かす。file:// では開けないが、外へは何も送らない。</p><ul class="fx">
+</ul><p class="links"><a href="CaptureKit/index.html">カタログ</a></p><h2 id="moviekit">MovieKit</h2><p class="desc">動画をタイムラインで分割し、静止・拡大・矢印と字幕を組み合わせてMP4に書き出します。</p><p class="links"><a href="MovieKit/index.html">動画を編集</a><a href="MovieKit/README.md">使い方</a></p><h2 id="picturekit">PictureKit</h2><p class="desc">Lightroom／Photoshopから日常の写真作業を移すRAW現像・画像編集Kit。RAWをローカルで開き、非破壊recipeで補正してフルサイズJPEGへ書き出す。<b>RAW現像用のローカルサーバー</b>: RAWのデコードにPython（rawpy）が要るので、手元で <code>.venv</code> を起こして <code>127.0.0.1</code> だけで動かす。file:// では開けないが、外へは何も送らない。</p><ul class="fx">
 <li>露出・色温度・Tint・明暗・質感・彩度、RGBヒストグラム、5点トーンカーブ、白黒、90°回転</li>
 <li>1:1／3:2／4:3／16:9クロップ、Before／After、preset、recipe JSON保存／再読込</li>
 <li>選択マスクの50%等高線を画像なしの編集可能SVGとしてコピーし、BezierKit／CadKitへ渡せる</li>
