@@ -648,7 +648,7 @@ dialog.bk-dlg .dlg-btns button.primary{background:var(--navy);border-color:var(-
     <section>
     <h2>文字</h2>
     <div class="row"><select id="fontSelect" aria-label="フォント選択"></select>
-    <button id="loadFont" title="手元のOTF/TTFフォントを追加" style="flex:0 0 64px">追加…</button>
+    <button id="loadFont" title="手元のOTF・TTF・WOFFフォントを追加" style="flex:0 0 64px">追加…</button>
     <input id="fontFile" type="file" accept=".otf,.ttf,.woff" hidden></div>
     <div class="row g3"><label>サイズ <input id="fontsize" type="number" value="80" min="8" max="600"></label>
     <label>字間 <input id="letterSpace" type="number" value="0" step="1"></label>
@@ -873,7 +873,7 @@ dialog.bk-dlg .dlg-btns button.primary{background:var(--navy);border-color:var(-
     <div class="row"><button id="recolorCsvOut" title="元色,新色,用途 のCSVを保存。新色列をExcelやKiroで編集して読み込むと入れ替え候補になる">CSV書き出し</button><button id="recolorCsvIn" title="CSVの新色列を読み込む（先頭2列だけ見る）">読み込み</button><input id="recolorCsvFile" type="file" accept=".csv,.txt" hidden></div>
     <div class="row g3"><label title="似た色をまとめて、この色数まで減らす">色数 <select id="reduceN" style="width:100%"><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
     <button id="reduceRun" title="面積の大きい面の色を代表にして、似た色をまとめる（選択があればその図形だけ・⌘Zで戻る）">色を減らす</button></div>
-    <div class="row"><select id="recolorPalSel" style="flex:1;min-width:0" title="配色のもと（標準色・テーマ色・自作パレット）を選ぶと、明るさ順で割り当ててプレビューする"><option value="">配色を選ぶ…</option></select>
+    <div class="row"><select id="recolorPalSel" style="flex:1;min-width:0" title="配色のもと（DesignKitのトークン・DashboardKitのテーマ・自作パレット）を選ぶと、明るさ順で割り当ててプレビューする"><option value="">配色を選ぶ…</option></select>
     <button id="recolorPalApply" style="flex:0 0 64px" title="選んだ配色で一括置換（⌘Zで戻る）">適用</button></div>
     <div class="row"><span class="hint">明るさ順に対応づけて置き換える。グラデの分岐点も対象。選ぶとプレビュー、適用で確定</span></div>
     <div class="row"><span class="hint">左=今の色（クリック＝その色の図形を選択）→右=新しい色。グラデは開始色・終了色が別の行になる</span></div>
@@ -2373,6 +2373,7 @@ function applyAppearance(prop,recordUndo=true){const targets=frameStyleTargets.l
    case 'pb':{if(isText(path))break;const v=Math.max(-200,Math.min(200,+$('pbAmt').value||0));if(v)path.pb=v;else delete path.pb;break;}
   }});render();}
 // ---- パレット（タブ切替・4テーマ×36色）とHEX入力 ----
+// 標準=スライド確定色／他はDashboardKitテーマの系列色（pastel・aws・seiryoku）を基準色に濃淡展開
 const PALETTES={
  std:[
   '#121212','#333333','#5e5e5e','#94a3b8','#d8dde3','#fafafa',
@@ -2381,7 +2382,9 @@ const PALETTES={
   '#5c3512','#7a471a','#ba8425','#d69e2e','#f0d48a','#f4f4ef',
   '#14321f','#276749','#38a169','#68d391','#c6f6d5','#f0fff4',
   '#322659','#553c9a','#6b46c1','#9f7aea','#d6bcfa','#faf5ff'],
+ // 基準色から明暗6段を生成（DashboardKit pastel: #4a7dc4 #a78bfa #e8a3b8 #c8b5e0 #d4a3c5 #f0c19a）
  pastel:['#4a7dc4','#a78bfa','#e8a3b8','#c8b5e0','#d4a3c5','#f0c19a'],
+ // 赤系（旧AWS: DashboardKit darkテーマ系列色。Squid Ink #232f3e・マゼンタ・紫系）
  red:['#232f3e','#ff9900','#6d28d9','#e7157b','#c026d3','#8b95a3'],
  // 落ち着き（seiryoku）: #1e40af #06b6d4 #10b981 #2563eb #14b8a6 #94a3b8
  calm:['#1e40af','#06b6d4','#10b981','#2563eb','#14b8a6','#94a3b8']};
@@ -2603,17 +2606,20 @@ function reduceColors(k){
   +`（${targets.length}図形・${n}箇所を変更・⌘Zで戻る）`;
 }
 $('reduceRun').addEventListener('click',()=>reduceColors(Math.max(2,Math.min(256,+$('reduceN').value||32))));
+// ---- 配色の差し替え（DesignKitトークン・DashboardKitテーマ6種・自作パレットを明るさ順で割り当て） ----
+// DashboardKit(dashboard-kit.js)は別フォルダで file:// から読めないことがあるため、テーマの色はここに写しを持つ（2026-11-13b）。
+// 出所: DashboardKit の各テーマ chart.colors（corporateは chart:'inherit' のため accent #059669 を色相60°刻みで導出）。
 function _rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h,s,l=(mx+mn)/2;if(mx===mn){h=s=0;}else{const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;default:h=(r-g)/d+4;}h/=6;}return[h*360,s,l];}
 function _hsl2rgb(h,s,l){h/=360;const f=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};let r,g,b;if(s===0){r=g=b=l;}else{const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;r=f(p,q,h+1/3);g=f(p,q,h);b=f(p,q,h-1/3);}return[r*255,g*255,b*255];}
 function hslRotateColors(hex,n){const[h,s,l]=_rgb2hsl(...hexToRgb(hex)),out=[];for(let i=0;i<n;i++){const[r,g,b]=_hsl2rgb((h+360/n*i)%360,s,l);out.push(rgbToHex(r,g,b));}return out;}
 const RECOLOR_PALSETS=[
- {id:'standard',label:'標準色',colors:['#21537f','#2e7d32','#b01212','#121212','#5e5e5e','#d9dee3','#edf2f4','#fafafa']},
- {id:'dk-seiryoku',label:'青緑モノトーン',colors:['#1e40af','#06b6d4','#10b981','#2563eb','#14b8a6','#94a3b8']},
- {id:'dk-pastel',label:'パステルライト',colors:['#4a7dc4','#a78bfa','#e8a3b8','#c8b5e0','#d4a3c5','#f0c19a']},
- {id:'dk-corporate',label:'コーポレート青×緑',colors:hslRotateColors('#059669',6)},
- {id:'dk-dark',label:'ダークグリーン',colors:['#3fbf5f','#e0a93f','#3f8fbf','#c9762f','#b48fd9','#8aa394']},
- {id:'dk-newspaper',label:'新聞紙',colors:['#8b0000','#1a1a1a','#6b5b4b','#1d4e89','#92400e','#5b6b2b']},
- {id:'dk-purple',label:'パープル',colors:['#6d28d9','#e7157b','#232f3e','#c026d3','#7d2248','#8b95a3']}
+ {id:'designkit',label:'DesignKit トークン',colors:['#21537f','#2e7d32','#b01212','#121212','#5e5e5e','#d9dee3','#edf2f4','#fafafa']},
+ {id:'dk-seiryoku',label:'DashboardKit 青緑モノトーン',colors:['#1e40af','#06b6d4','#10b981','#2563eb','#14b8a6','#94a3b8']},
+ {id:'dk-pastel',label:'DashboardKit パステルライト',colors:['#4a7dc4','#a78bfa','#e8a3b8','#c8b5e0','#d4a3c5','#f0c19a']},
+ {id:'dk-corporate',label:'DashboardKit コーポレート青×緑',colors:hslRotateColors('#059669',6)},
+ {id:'dk-dark',label:'DashboardKit ダークグリーン',colors:['#3fbf5f','#e0a93f','#3f8fbf','#c9762f','#b48fd9','#8aa394']},
+ {id:'dk-newspaper',label:'DashboardKit 新聞紙',colors:['#8b0000','#1a1a1a','#6b5b4b','#1d4e89','#92400e','#5b6b2b']},
+ {id:'dk-awspurple',label:'DashboardKit AWSパープル',colors:['#6d28d9','#e7157b','#232f3e','#c026d3','#7d2248','#8b95a3']}
 ];
 function _lum(hex){const[r,g,b]=hexToRgb(hex);return .299*r+.587*g+.114*b;}
 // 使用色を明るさ順に並べ、選んだパレットの色（明るさ順）へ対応づけて→欄にプレビューを入れる
@@ -2924,26 +2930,26 @@ function setCornerR(radius,doPush){
 }
 function roundCorners(radius){setCornerR(radius,true);}
 // ---- 文字（OpenTypeフォント→ベジェ） ----
-// Noto 4本は日本語サブセット化して fonts/ に同梱（fonttools・CJK統合漢字ブロック全部U+4E00-9FFF＋かな記号・縦書きGSUBはgetPathで未使用のため除外。再生成: fonts/make_noto_subset.sh）
+// Noto 4本は日本語サブセット化して vendor/fonts/ に同梱（fonttools・CJK統合漢字ブロック全部U+4E00-9FFF＋かな記号・縦書きGSUBはgetPathで未使用のため除外。再生成: vendor/fonts/make_noto_subset.sh）
 const fontRegistry=new Map([
- ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:5,url:'fonts/noto-sans/NotoSansCJKjp-Regular.subset.woff'}],
- ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:5,url:'fonts/noto-sans/NotoSansCJKjp-Bold.subset.woff'}],
- ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:7,url:'fonts/noto-serif/NotoSerifCJKjp-Regular.subset.woff'}],
- ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:7,url:'fonts/noto-serif/NotoSerifCJKjp-Bold.subset.woff'}],
- // Google Fonts公式のTTFをWOFFにしたもの（CORS可・サイズ確認済み 2026-07-28）。増やすときはこの形式で追記
- ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:4,url:'fonts/gothic-pop/ZenMaruGothic-Regular.woff'}],
- ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:4,url:'fonts/gothic-pop/ZenMaruGothic-Bold.woff'}],
- ['shippori',{label:'しっぽり明朝',mb:9,url:'fonts/mincho-handwriting/ShipporiMincho-Regular.woff'}],
- ['klee',{label:'ペン字（Klee One）',mb:9,url:'fonts/mincho-handwriting/KleeOne-Regular.woff'}],
- ['yusei',{label:'手書き（Yusei Magic）',mb:3,url:'fonts/mincho-handwriting/YuseiMagic-Regular.woff'}],
- ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:5,url:'fonts/gothic-pop/MochiyPopOne-Regular.woff'}],
- ['rocknroll',{label:'ポップ（RocknRoll One）',mb:3,url:'fonts/gothic-pop/RocknRollOne-Regular.woff'}],
- ['dot16',{label:'ドット（DotGothic16）',mb:2,url:'fonts/gothic-pop/DotGothic16-Regular.woff'}]
+ ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:4.3,url:'vendor/fonts/noto-sans/NotoSansCJKjp-Regular.subset.woff'}],
+ ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:4.4,url:'vendor/fonts/noto-sans/NotoSansCJKjp-Bold.subset.woff'}],
+ ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:5.7,url:'vendor/fonts/noto-serif/NotoSerifCJKjp-Regular.subset.woff'}],
+ ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:5.9,url:'vendor/fonts/noto-serif/NotoSerifCJKjp-Bold.subset.woff'}],
+ // 同梱フォントを選んだときに読み込む。mb は圧縮ファイルのサイズ（10進MB）。
+ ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:2.1,url:'vendor/fonts/gothic-pop/ZenMaruGothic-Regular.woff'}],
+ ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:2.2,url:'vendor/fonts/gothic-pop/ZenMaruGothic-Bold.woff'}],
+ ['shippori',{label:'しっぽり明朝',mb:4.5,url:'vendor/fonts/mincho-handwriting/ShipporiMincho-Regular.woff'}],
+ ['klee',{label:'ペン字（Klee One）',mb:4.7,url:'vendor/fonts/mincho-handwriting/KleeOne-Regular.woff'}],
+ ['yusei',{label:'手書き（Yusei Magic）',mb:1.5,url:'vendor/fonts/mincho-handwriting/YuseiMagic-Regular.woff'}],
+ ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:3.0,url:'vendor/fonts/gothic-pop/MochiyPopOne-Regular.woff'}],
+ ['rocknroll',{label:'ポップ（RocknRoll One）',mb:1.6,url:'vendor/fonts/gothic-pop/RocknRollOne-Regular.woff'}],
+ ['dot16',{label:'ドット（DotGothic16）',mb:0.8,url:'vendor/fonts/gothic-pop/DotGothic16-Regular.woff'}]
 ]);
 let currentFontKey='noto-sans-r',localFontSeq=0;
 const fontSelect=$('fontSelect');
 function rebuildFontSelect(){fontSelect.replaceChildren();fontRegistry.forEach((entry,key)=>{const o=document.createElement('option');o.value=key;o.textContent=entry.label+(entry.font?'':`（未読込・約${entry.mb}MB）`);fontSelect.appendChild(o);});fontSelect.value=currentFontKey;}
-async function ensureFont(key=currentFontKey){const entry=fontRegistry.get(key);if(!entry)throw new Error('フォント未登録');if(entry.font)return entry.font;if(!window.opentype)throw new Error('opentype.jsを読み込めなかった');if(!entry.loading){$('status').textContent=`フォント読込中…（${entry.label}・初回のみ約${entry.mb}MB）`;entry.loading=fetch(entry.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{entry.font=window.opentype.parse(buf);$('status').textContent='フォント読込完了: '+entry.label;rebuildFontSelect();return entry.font;}).catch(err=>{entry.loading=null;$('status').textContent='フォント読込失敗。「追加…」で手元のOTF/TTFを指定して';throw err;});}return entry.loading;}
+async function ensureFont(key=currentFontKey){const entry=fontRegistry.get(key);if(!entry)throw new Error('フォント未登録');if(entry.font)return entry.font;if(!window.opentype)throw new Error('opentype.jsを読み込めなかった');if(!entry.loading){$('status').textContent=`フォント読込中…（${entry.label}・初回のみ約${entry.mb}MB）`;entry.loading=fetch(entry.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{entry.font=window.opentype.parse(buf);$('status').textContent='フォント読込完了: '+entry.label;rebuildFontSelect();return entry.font;}).catch(err=>{entry.loading=null;$('status').textContent='フォント読込失敗。「追加…」で同梱のWOFFまたは手元のOTF・TTFを指定して';throw err;});}return entry.loading;}
 function loadLocalFont(file){file.arrayBuffer().then(buf=>{const parsed=window.opentype.parse(buf);const key='local-'+(++localFontSeq);fontRegistry.set(key,{label:file.name,mb:0,url:'',font:parsed});currentFontKey=key;rebuildFontSelect();$('status').textContent='フォント読込完了: '+file.name;refontSelection();}).catch(err=>{$('status').textContent='このフォントは読み込めなかった';console.error(err);});}
 // 文字レイアウト: 複数行(\n)・字間・行間・縦書き対応。1文字ずつ配置する
 // パス上文字: パスの弧長テーブルを作り、各文字を接線方向に回転させて配置する
@@ -5840,7 +5846,18 @@ function toggleOutline(){setOutlineView(!outlineView);}
 $('menuOutline').addEventListener('click',toggleOutline);
 $('viewPreview').addEventListener('click',()=>setOutlineView(false));
 $('viewOutline').addEventListener('click',()=>setOutlineView(true));
-svg.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(e.deltaY>0?1.12:.89,p.x,p.y);},{passive:false});
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const mode = e.deltaMode;
+  let steps = e.deltaY;
+  if (mode === WheelEvent.DOM_DELTA_PIXEL) steps /= 100;
+  else if (mode === WheelEvent.DOM_DELTA_LINE) steps /= 3;
+  if (steps === 0) return;
+  // 小さい入力は比例させ、大きな入力でも1イベントで約4%までにする。
+  const factor = 1.04 ** Math.max(-1, Math.min(1, steps));
+  const p = point(e);
+  zoom(factor, p.x, p.y);
+}, {passive:false});
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
 fillInput.addEventListener('change',()=>commitColorInput(fillInput));
 strokeInput.addEventListener('change',()=>commitColorInput(strokeInput));
