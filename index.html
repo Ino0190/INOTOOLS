@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f5ef">
+  <meta name="description" content="3D CAD、スライド、ベクター描画、写真現像。INO TOOLSの7つのツールを作例から選べます。">
+  <title>INO TOOLS｜ツールカタログ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='414 291 285 285'%3E%3Cpath fill='%23fafafa' fill-rule='evenodd' d='M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z'/%3E%3Cpath fill='%23fafafa' d='M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="tools-gallery/gallery.css">
+  <script defer src="tools-gallery/gallery.js?v=portfolio-b2ac18125a"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#library">ツール一覧へ移動</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <h1><a class="brand" href="#top"><svg class="kit-mark" viewBox="414 291 285 285" aria-hidden="true">
+  <path fill="currentColor" fill-rule="evenodd" d="M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z"/>
+  <path fill="currentColor" d="M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z"/>
+</svg>INO TOOLS</a></h1>
+      <nav aria-label="メインナビゲーション">
+        <a href="#library">ツール一覧</a>
+        <a href="https://github.com/Ino0190/Tools" lang="en">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="feature" aria-label="ツールの紹介" id="feature" data-tool="cadkit" style="--paper: #c9dbd4">
+      <div class="feature-copy">
+        <p class="feature-type"><span id="feature-genre">3Dモデリング</span><span id="feature-platform">ブラウザ</span></p>
+        <h2 id="feature-title">CadKit</h2>
+        <p id="feature-summary">スケッチを描いて、立体を組み立てる。</p>
+        <p id="feature-detail">寸法を決めたスケッチを押し出し、回転させて部品を作成。モデルから三面図を取り出せます。</p>
+        <a class="primary" id="feature-action" href="CadKit/index.html"><span>CadKitを開く</span><i aria-hidden="true">↗</i></a>
+        <div class="selector" role="group" aria-label="紹介するツールの切り替え" hidden>
+          <button type="button" id="previous" aria-label="前のツール"><span aria-hidden="true">←</span></button>
+          <button type="button" id="next" aria-label="次のツール"><span aria-hidden="true">→</span></button>
+          <span class="position" aria-hidden="true"><b id="position">01</b> / 07</span>
+        </div>
+      </div>
+      <div class="preview"><video id="feature-video" muted playsinline preload="none" hidden aria-label="ツールの操作例"></video><a href="tools-gallery/cadkit.mp4" id="watch" aria-label="CadKitの操作動画を大きく見る" hidden>動画を大きく見る ↗</a><button type="button" id="rotation" hidden>一時停止</button><span class="register" aria-hidden="true"></span><img id="feature-image" src="tools-gallery/tin-robot.webp" alt="CadKitでモデリングしたブリキのロボット" fetchpriority="high"><span class="register end" aria-hidden="true"></span></div>
+      <span id="announcement" class="sr" role="status"></span>
+    </section>
+    <section id="library" aria-labelledby="library-title">
+      <div class="library-head">
+        <h2 id="library-title">ツール一覧</h2>
+        <div class="filters" role="group" aria-label="動作環境で絞り込み" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">すべて <small>7</small></button>
+          <button type="button" data-filter="browser" aria-pressed="false">ブラウザ <small>6</small></button>
+          <button type="button" data-filter="mac" aria-pressed="false">Mac <small>1</small></button>
+        </div>
+        <span id="filter-result" class="sr" role="status"></span>
+      </div>
+      <ul class="catalog">
+        <li class="tile" data-tool="cadkit" data-platform="browser" data-detail="寸法を決めたスケッチを押し出し、回転させて部品を作成。モデルから三面図を取り出せます。" style="--paper: #c9dbd4">
+          <a class="card" href="CadKit/index.html">
+            <div class="thumbnail"><img src="tools-gallery/cadkit.webp" alt="赤いアンテナとブーツが付いたブリキのロボットを立体表示したCadKitの画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">3Dモデリング<span>ブラウザ</span></p>
+              <h3>CadKit</h3>
+              <p class="summary">スケッチを描いて、立体を組み立てる。</p>
+              <span class="card-action">ツールを開く <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="slidekit" data-platform="browser" data-detail="見本を選んで図や文章を編集。ブラウザでそのまま発表したり、PowerPoint形式に変換したりできます。" style="--paper: #cdd8e8">
+          <a class="card" href="SlideKit/slide-template.html">
+            <div class="thumbnail"><img src="tools-gallery/slidekit.webp" alt="スライドのタイトルと編集パネルを表示したSlideKitの画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">プレゼンテーション<span>ブラウザ</span></p>
+              <h3>SlideKit</h3>
+              <p class="summary">図解と文章を、一枚のスライドに。</p>
+              <span class="card-action">ツールを開く <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="bezierkit" data-platform="browser" data-detail="ハンドルで曲線を調整し、線幅や塗りを指定。下絵をトレースして、拡大しても鮮明なSVGに仕上げられます。" style="--paper: #edd8bd">
+          <a class="card" href="BezierKit/index.html">
+            <div class="thumbnail"><img src="tools-gallery/bezierkit.webp" alt="ベジェ曲線で組み立てた幾何学模様を編集中のBezierKitの画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">ベクター描画<span>ブラウザ</span></p>
+              <h3>BezierKit</h3>
+              <p class="summary">なめらかな線で、図やアイコンを描く。</p>
+              <span class="card-action">ツールを開く <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="picturekit" data-platform="mac" data-detail="RAWの露出や色を調整し、補正前後を見比べながらJPEGに書き出せます。MacでPictureKit.commandを起動して使います。" style="--paper: #e5cac4">
+          <a class="card" href="https://github.com/Ino0190/Tools/blob/main/PictureKit/README.md">
+            <div class="thumbnail"><img src="tools-gallery/picturekit.webp" alt="自転車のハンドルとカラーチャートを写した写真をPictureKitで開いた画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">RAW現像<span>Macで起動</span></p>
+              <h3>PictureKit</h3>
+              <p class="summary">一枚の写真から、明るさと色を引き出す。</p>
+              <span class="card-action">Macでの使い方 <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="sketchkit" data-platform="browser" data-detail="iPadとApple Pencilで筆圧を生かして描き、巻物を横へ送って描き足せます。線をSVGにしてBezierKitに渡せます。" style="--paper: #dde4c7">
+          <a class="card" href="SketchKit/index.html">
+            <div class="thumbnail"><img src="tools-gallery/sketchkit.webp" alt="SketchKitの巻物にペンと筆で描いた山並みと太陽" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">手描きスケッチ<span>ブラウザ</span></p>
+              <h3>SketchKit</h3>
+              <p class="summary">ひらめいた線を、横に続く巻物へ。</p>
+              <span class="card-action">ツールを開く <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="calckit" data-platform="browser" data-detail="複数のシートで表を作り、セルに数式を入力。Excelとのコピー＆ペーストや、xlsxの読み書きに対応しています。" style="--paper: #d2e2d8">
+          <a class="card" href="CalcKit/index.html">
+            <div class="thumbnail"><img src="tools-gallery/calckit.webp?v=cafe-f911a09217" alt="藤沢駅前の架空カフェの月商と営業利益を試算するCalcKitの画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">表計算<span>ブラウザ</span></p>
+              <h3>CalcKit</h3>
+              <p class="summary">数字を並べ、式でつなぐ。</p>
+              <span class="card-action">ツールを開く <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="tile" data-tool="capturekit" data-platform="browser" data-detail="制作フォルダを選ぶと、SVGやPNG、写真をサブフォルダごと一覧に。名前や形式で絞って拡大できます。画面の撮影と録画はMacで行えます。" style="--paper: #dcd4e6">
+          <a class="card" href="CaptureKit/assets.html?samples=1">
+            <div class="thumbnail"><img src="tools-gallery/capturekit.webp?v=portfolio-b2ac18125a" alt="ポスター、植物図、模型など8点を一覧にしたCaptureKitの画面" width="1120" height="700" loading="lazy"></div>
+            <div class="card-copy">
+              <p class="genre">画像カタログ<span>ブラウザ</span></p>
+              <h3>CaptureKit</h3>
+              <p class="summary">制作した画像を、フォルダをまたいで探す。</p>
+              <span class="card-action">画像を一覧する <span class="link-arrow" aria-hidden="true">↗</span></span>
+            </div>
+          </a>
+        </li>
+      </ul>
+    </section>
+  </main>
+  <footer><div class="wrap foot-inner"><a class="brand" href="#top"><svg class="kit-mark" viewBox="414 291 285 285" aria-hidden="true">
+  <path fill="currentColor" fill-rule="evenodd" d="M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z"/>
+  <path fill="currentColor" d="M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z"/>
+</svg>INO TOOLS</a><div><a href="kits.html">機能と使い方</a><a href="https://github.com/Ino0190/Tools/tree/main/kits-mcp">AIから使う（MCP） <span aria-hidden="true">↗</span></a></div></div></footer>
+</body>
+</html>
