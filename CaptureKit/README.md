@@ -1,6 +1,6 @@
 # CaptureKit
 
-[制作画像を一覧する](https://ino0190.github.io/Tools/CaptureKit/assets.html)。ブラウザで制作フォルダを選ぶと、配下のSVG・PNG・JPEG・WebP・GIF・AVIF・BMP・ICOをまとめて表示します。フォルダを追加し、ファイル名・相対パス・形式で絞り込み、画像を押すと拡大します。閲覧はそのタブ内で完結し、次回はフォルダを選び直します。手元では `assets.html` を直接開けます。
+[制作画像を一覧する](https://ino0190.github.io/INOTOOLS/CaptureKit/assets.html)。ブラウザで制作フォルダを選ぶと、配下のSVG・PNG・JPEG・WebP・GIF・AVIF・BMP・ICOをまとめて表示します。フォルダを追加し、ファイル名・相対パス・形式で絞り込み、画像を押すと拡大します。閲覧はそのタブ内で完結し、次回はフォルダを選び直します。手元では `assets.html` を直接開けます。
 
 Snagitと併用するときは、「フォルダを追加」の選択画面で ⌘⇧G を押して `~/Pictures/Snagit`（または変更先）を選びます。`.snagx` の保存済みプレビューと MP4・MOV が一覧に加わります。動画の再生はブラウザの対応形式に従います。「更新が新しい順」で直近の撮影を探せます。撮影ショートカットの設定や事前取り込みは不要です。
 

@@ -1,22 +1,22 @@
 # INO TOOLS
 
 ブラウザとlocalhostで使える7つのローカルツールです。
-[作例からツールを選ぶ](https://ino0190.github.io/Tools/)
+[作例からツールを選ぶ](https://ino0190.github.io/INOTOOLS/)
 
 トップで7本の操作動画を再生できます。ブラウザで開けるツールが6本、Macで起動するPictureKitが1本あります。
 
 | キット | 用途 | URL |
 |---|---|---|
-| SlideKit | HTMLスライドの作成・編集・発表・PPTX変換（PPTXの取り込みも） | <https://ino0190.github.io/Tools/SlideKit/slide-template.html> |
-| CalcKit | 式・複数シート・Excel相互コピペ・xlsxの読み書きに対応した表計算 | <https://ino0190.github.io/Tools/CalcKit/> |
-| BezierKit | 画像トレース・可変線幅に対応したベジェ描画・資料用アイコン178個 | <https://ino0190.github.io/Tools/BezierKit/> |
-| CadKit | スケッチ拘束・押し出し・回転・STEP入出力・三面図に対応したブラウザ3D CAD | <https://ino0190.github.io/Tools/CadKit/> |
-| SketchKit | iPadとApple Pencil向けの、横に長い巻物に描くスケッチ | <https://ino0190.github.io/Tools/SketchKit/> |
-| CaptureKit | 制作フォルダのSVG・画像を横断閲覧、Macでは画面撮影・録画 | <https://ino0190.github.io/Tools/CaptureKit/assets.html> |
-| PictureKit | RAW現像・非破壊補正・JPEG書き出し（Mac用） | <https://ino0190.github.io/Tools/PictureKit/> |
+| SlideKit | HTMLスライドの作成・編集・発表・PPTX変換（PPTXの取り込みも） | <https://ino0190.github.io/INOTOOLS/SlideKit/slide-template.html> |
+| CalcKit | 式・複数シート・Excel相互コピペ・xlsxの読み書きに対応した表計算 | <https://ino0190.github.io/INOTOOLS/CalcKit/> |
+| BezierKit | 画像トレース・可変線幅に対応したベジェ描画・資料用アイコン178個 | <https://ino0190.github.io/INOTOOLS/BezierKit/> |
+| CadKit | スケッチ拘束・押し出し・回転・STEP入出力・三面図に対応したブラウザ3D CAD | <https://ino0190.github.io/INOTOOLS/CadKit/> |
+| SketchKit | iPadとApple Pencil向けの、横に長い巻物に描くスケッチ | <https://ino0190.github.io/INOTOOLS/SketchKit/> |
+| CaptureKit | 制作フォルダのSVG・画像を横断閲覧、Macでは画面撮影・録画 | <https://ino0190.github.io/INOTOOLS/CaptureKit/assets.html> |
+| PictureKit | RAW現像・非破壊補正・JPEG書き出し（Mac用） | <https://ino0190.github.io/INOTOOLS/PictureKit/> |
 
-- SlideKitの見本: [パターン集](https://ino0190.github.io/Tools/SlideKit/pattern-catalog.html)・[図解集](https://ino0190.github.io/Tools/SlideKit/diagram-catalog.html)
-- BezierKitの[アイコン一覧](https://ino0190.github.io/Tools/BezierKit/icons.html)
+- SlideKitの見本: [パターン集](https://ino0190.github.io/INOTOOLS/SlideKit/pattern-catalog.html)・[図解集](https://ino0190.github.io/INOTOOLS/SlideKit/diagram-catalog.html)
+- BezierKitの[アイコン一覧](https://ino0190.github.io/INOTOOLS/BezierKit/icons.html)
 - CaptureKitの制作画像一覧はブラウザで使えます。画面撮影・録画とPictureKitの写真現像はMacで起動します（[CaptureKitの使い方](CaptureKit/README.md)・[PictureKitの使い方](PictureKit/README.md)）。
 - 手元に置いて使うときの入口は `kits.html` です。ダブルクリックで開きます。
 
@@ -40,5 +40,5 @@ CDNを制限する環境ではCadKitの一部機能を利用できません。
 ## ライセンス
 
 MIT（`LICENSE`）。CadKitがCDNから読み込むOCCT WebAssemblyはLGPL-2.1です。
-BezierKitに同梱したフォントはSIL Open Font Licenseです（`BezierKit/fonts/`）。
+BezierKitに同梱したフォントはSIL Open Font Licenseです（`BezierKit/vendor/fonts/`）。
 詳細は `THIRD-PARTY-NOTICES.md` を参照してください。

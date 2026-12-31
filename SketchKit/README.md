@@ -4,7 +4,7 @@ iPad と Apple Pencil で、ちょっとしたスケッチや線画を描くた�
 紙は横に長い巻物になっていて、右へスクロールしながらどんどん描き足せます。
 描いた絵は BezierKit で開ける SVG に書き出せます。
 
-**開く：<https://ino0190.github.io/Tools/SketchKit/>**
+**開く：<https://ino0190.github.io/INOTOOLS/SketchKit/>**
 
 ファイルは `index.html` の1つだけです。インストールもビルドも要りません。外部のサイトから何も読み込まず、描いた絵をどこかへ送ることもありません。
 
