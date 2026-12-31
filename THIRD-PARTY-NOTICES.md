@@ -16,7 +16,7 @@
 
 - paper.js 0.12.18（MIT）・paperjs-offset 1.0.8（MIT）・opentype.js 1.3.4（MIT）・pdf.js（Apache-2.0）
 - 日本語フォント12本（SIL Open Font License 1.1。Noto Sans/Serif CJK JP は日本語の範囲に絞ったもの）
-- 各ライセンス文は `BezierKit/vendor/NOTICES.md` と `BezierKit/vendor/fonts/OFL-*.txt`
+- 各ライセンス文は `BezierKit/vendor/NOTICES.md` と `BezierKit/fonts/OFL-*.txt`
 
 ## CalcKit に同梱したもの
 

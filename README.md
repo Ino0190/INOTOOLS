@@ -40,5 +40,5 @@ CDNを制限する環境ではCadKitの一部機能を利用できません。
 ## ライセンス
 
 MIT（`LICENSE`）。CadKitがCDNから読み込むOCCT WebAssemblyはLGPL-2.1です。
-BezierKitに同梱したフォントはSIL Open Font Licenseです（`BezierKit/vendor/fonts/`）。
+BezierKitに同梱したフォントはSIL Open Font Licenseです（`BezierKit/fonts/`）。
 詳細は `THIRD-PARTY-NOTICES.md` を参照してください。

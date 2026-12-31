@@ -33,27 +33,27 @@ BezierKit はこのフォルダのライブラリを相対パスで読み込み�
   （<https://www.apache.org/licenses/LICENSE-2.0>）
 - ワーカーも同梱し、`pdfjsLib.GlobalWorkerOptions.workerSrc` に相対パスで渡す
 
-## 日本語フォント（`vendor/fonts/` に同梱・SIL Open Font License 1.1）
+## 日本語フォント（`fonts/` に同梱・SIL Open Font License 1.1）
 
-「文字」機能で使う日本語フォントのうち、下記は `vendor/fonts/` に元の配布物
-（Google Fonts の OFL 版 TTF）をそのまま同梱し、`index.html` から相対パスで読み込む。
-各フォントの OFL 全文は同フォルダの `OFL-<name>.txt`。
+「文字」機能で使う日本語フォントのうち、下記は `fonts/` の各フォルダに元の配布物
+（Google Fonts の OFL 版 TTF）を WOFF に可逆圧縮して同梱し、`index.html` から相対パスで読み込む。
+各フォントの OFL 全文は`fonts/` 直下の `OFL-<name>.txt`。
 
 | キー | ファイル | フォント | 著作権 |
 |---|---|---|---|
-| noto-sans-r/b | `NotoSansCJKjp-Regular.subset.otf`・`-Bold.subset.otf` | Noto Sans CJK JP（日本語サブセット） | © The Noto Project Authors |
-| noto-serif-r/b | `NotoSerifCJKjp-Regular.subset.otf`・`-Bold.subset.otf` | Noto Serif CJK JP（日本語サブセット） | © The Noto Project Authors |
-| zen-maru-r/b | `ZenMaruGothic-Regular.ttf`・`-Bold.ttf` | Zen Maru Gothic | © 2021 The Zen Maru Gothic Project Authors |
-| shippori | `ShipporiMincho-Regular.ttf` | しっぽり明朝 | © 2021 The Shippori Mincho Project Authors |
-| klee | `KleeOne-Regular.ttf` | Klee One | © 2020 The Klee Project Authors |
-| yusei | `YuseiMagic-Regular.ttf` | Yusei Magic | © 2020 The Yusei Magic Project Authors |
-| mochiy | `MochiyPopOne-Regular.ttf` | Mochiy Pop One | © 2020 The Mochiypop Project Authors |
-| rocknroll | `RocknRollOne-Regular.ttf` | RocknRoll One | © 2020 The RocknRoll Project Authors |
-| dot16 | `DotGothic16-Regular.ttf` | DotGothic16 | © 2020 The DotGothic16 Project Authors |
+| noto-sans-r/b | `noto-sans/NotoSansCJKjp-Regular.subset.woff`・`-Bold.subset.woff` | Noto Sans CJK JP（日本語サブセット） | © The Noto Project Authors |
+| noto-serif-r/b | `noto-serif/NotoSerifCJKjp-Regular.subset.woff`・`-Bold.subset.woff` | Noto Serif CJK JP（日本語サブセット） | © The Noto Project Authors |
+| zen-maru-r/b | `gothic-pop/ZenMaruGothic-Regular.woff`・`-Bold.woff` | Zen Maru Gothic | © 2021 The Zen Maru Gothic Project Authors |
+| shippori | `mincho-handwriting/ShipporiMincho-Regular.woff` | しっぽり明朝 | © 2021 The Shippori Mincho Project Authors |
+| klee | `mincho-handwriting/KleeOne-Regular.woff` | Klee One | © 2020 The Klee Project Authors |
+| yusei | `mincho-handwriting/YuseiMagic-Regular.woff` | Yusei Magic | © 2020 The Yusei Magic Project Authors |
+| mochiy | `gothic-pop/MochiyPopOne-Regular.woff` | Mochiy Pop One | © 2020 The Mochiypop Project Authors |
+| rocknroll | `gothic-pop/RocknRollOne-Regular.woff` | RocknRoll One | © 2020 The RocknRoll Project Authors |
+| dot16 | `gothic-pop/DotGothic16-Regular.woff` | DotGothic16 | © 2020 The DotGothic16 Project Authors |
 
 - 取得元: Google Fonts（`ofl/<name>/`）<https://github.com/google/fonts> ／ Noto は <https://github.com/notofonts/noto-cjk>
 - ライセンス: SIL Open Font License 1.1（Google Fonts 版は各 `OFL-<name>.txt`、Noto は `OFL-NotoCJK.txt`）
-- `opentype.js` が OTF/TTF をそのまま読める（woff2 ではない）。
+- `opentype.js` が WOFF 1 をそのまま読める（woff2 ではない）。
 
 ### Noto の日本語サブセット化
 
@@ -71,5 +71,5 @@ Noto Sans/Serif CJK JP（`noto-sans-r/b`・`noto-serif-r/b`）は、元の静的
   （落としても `getPath` の出力は 1 コマンドも変わらないことを確認済み）。
 - CFF の subr（圧縮）は残す。opentype.js 1.3.4 で読めることを確認済み（`--desubroutinize` はむしろ肥大）。
 - サイズ: Sans R/B 各 4.8MB・Serif R/B 各 6.6–6.7MB、合計 約22.9MB。
-- 再生成: `vendor/fonts/make_noto_subset.sh`（隔離 venv `.venv-fonttools` と `/tmp/noto/` の元 OTF が要る。
-  この venv と元 OTF は再生成用で、配布には含めない。詳細は `vendor/fonts/README.md`）。
+- 再生成: `fonts/make_noto_subset.sh`（隔離 venv `.venv-fonttools` と `/tmp/noto/` の元 OTF が要る。
+  この venv と元 OTF は再生成用で、配布には含めない。詳細は `fonts/README.md`）。

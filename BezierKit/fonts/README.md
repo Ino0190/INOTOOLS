@@ -9,7 +9,7 @@
 | gothic-pop | Zen Maru Gothic（標準・太字）、Mochiy Pop One、RocknRoll One、DotGothic16 | 9.8 MB |
 | mincho-handwriting | Shippori Mincho、Klee One、Yusei Magic | 10.7 MB |
 
-GitHubに分けてアップロードする場合は、BezierKit/vendor/fonts/ の下にこの4フォルダをそれぞれ配置し、同じ階層にあるOFLライセンスと説明書も含めてください。
+GitHubに分けてアップロードする場合は、BezierKit/fonts/ の下にこの4フォルダをそれぞれ配置し、同じ階層にあるOFLライセンスと説明書も含めてください。
 
 ## 再生成
 
