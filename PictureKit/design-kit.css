@@ -1,0 +1,133 @@
+/* 共通のスタイル。各ツールは --kit-* で配色を指定できる。 */
+:root{
+  /* ---- 色（既定=ライト） ---- */
+  --kit-bg:#fafafa;
+  --kit-fg:#121212;
+  --kit-sub:#5e5e5e;
+  --kit-line:#d9dee3;
+  --kit-card:#ffffff;
+  --kit-hl:#edf2f4;
+  --kit-accent:#21537f;
+  --kit-accent-fg:#ffffff;
+  --kit-danger:#b01212;
+  --kit-ok:#2e7d32;
+  /* ---- 文字（design-system.mdの下限を焼き込み: 本文16/ラベル14） ---- */
+  --kit-font:'Yu Gothic UI','Yu Gothic','游ゴシック',sans-serif;
+  --kit-mono:'SF Mono',Menlo,monospace;
+  --kit-fs-body:16px;
+  --kit-fs-label:14px;
+  --kit-fs-brand:17px;
+  --kit-fs-h1:32px;
+  --kit-fs-h2:24px;
+  --kit-fs-h3:18px;
+  /* ---- 構造 ---- */
+  --kit-gap-chapter:48px;   /* 章間 */
+  --kit-gap-section:28px;   /* セクション間 */
+  --kit-radius:0px;         /* 角丸なしが既定（角丸+濃ボーダー事故の根絶） */
+  /* ---- 部品別（既定は基本トークン参照。個別に上書きも編集パネルからも変えられる） ---- */
+  --kit-header-h:48px;
+  --kit-header-pad:14px;
+  --kit-header-bg:var(--kit-card);
+  --kit-btn-h:30px;
+  --kit-btn-px:12px;                    /* ボタン左右パディング */
+  --kit-btn-fs:var(--kit-fs-label);
+  --kit-btn-radius:var(--kit-radius);   /* 角R。0=なし・数値で大きさ */
+  --kit-btn-shadow:none;                /* 影。例: 0 1px 3px rgba(0,0,0,.25)（既定=影なし） */
+  --kit-table-fs:15px;
+  --kit-table-pad-y:7px;
+  --kit-table-pad-x:12px;
+  --kit-table-head-bg:var(--kit-hl);
+  --kit-side-w:300px;                   /* 左カラム（一覧ウインドウ）幅 */
+}
+
+/* ---- 土台 ---- */
+.kit-app{margin:0;padding:0;font-family:var(--kit-font);background:var(--kit-bg);
+  color:var(--kit-fg);font-size:var(--kit-fs-body)}
+.kit-app *{box-sizing:border-box}
+.kit-app h1{font-size:var(--kit-fs-h1)}
+.kit-app h2{font-size:var(--kit-fs-h2)}
+.kit-app h3{font-size:var(--kit-fs-h3)}
+.kit-hint{font-size:var(--kit-fs-label);color:var(--kit-sub)}
+
+/* ---- ヘッダー（kit-common-header.md仕様の実装版） ---- */
+.kit-header{height:var(--kit-header-h);display:flex;align-items:center;
+  padding:0 var(--kit-header-pad);
+  border-bottom:1px solid var(--kit-line);background:var(--kit-header-bg);
+  position:sticky;top:0;z-index:10}
+.kit-brand{display:flex;align-items:center;gap:8px;font-size:var(--kit-fs-brand);
+  font-weight:700;margin-right:14px;white-space:nowrap}
+.kit-brand .kit-mark{width:22px;height:22px;display:block;flex:none}
+.kit-nav{font-size:var(--kit-fs-label);color:var(--kit-accent);text-decoration:none;
+  padding:6px 10px;margin-right:8px;white-space:nowrap;cursor:pointer}
+.kit-nav:hover{background:var(--kit-hl)}
+
+/* ---- ボタン ----
+   .kit-btn=標準 / .primary=実行 / .danger=破壊的 / .icon=アイコンのみ(title必須) */
+.kit-btn{height:var(--kit-btn-h);padding:0 var(--kit-btn-px);font-size:var(--kit-btn-fs);
+  font-family:inherit;color:var(--kit-fg);background:var(--kit-card);
+  border:1px solid var(--kit-line);border-radius:var(--kit-btn-radius);
+  box-shadow:var(--kit-btn-shadow);cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+/* 状態: 通常 → :hover（オーバー）→ :active（押下・瞬間）→ .on（選択・持続）→ :disabled（無効）
+   .preview-* はカタログの静的プレビュー用の別名（実状態と同じ行に書いてズレを防ぐ） */
+.kit-btn:hover,.kit-btn.preview-hover{background:var(--kit-hl)}
+.kit-btn:disabled,.kit-btn.preview-disabled{opacity:.45;cursor:default}
+.kit-btn.primary{background:var(--kit-accent);border-color:var(--kit-accent);
+  color:var(--kit-accent-fg)}
+.kit-btn.primary:hover,.kit-btn.primary.preview-hover{filter:brightness(1.12);
+  background:var(--kit-accent)}
+.kit-btn.danger{color:var(--kit-danger);border-color:var(--kit-danger)}
+.kit-btn.danger:hover,.kit-btn.danger.preview-hover{background:var(--kit-danger);color:#fff}
+.kit-btn.icon{width:var(--kit-btn-h);padding:0;justify-content:center}
+.kit-btn svg{width:18px;height:18px;flex:none}
+.kit-btn.on{border-color:var(--kit-accent);color:var(--kit-accent);background:var(--kit-hl)}
+/* 押下時（全変種共通。hoverの後に書いて優先させる） */
+.kit-btn:active,.kit-btn.preview-press,
+.kit-btn.primary:active,.kit-btn.primary.preview-press,
+.kit-btn.danger:active,.kit-btn.danger.preview-press{filter:brightness(.85)}
+
+/* ---- 入力 ---- */
+.kit-input,.kit-select{height:var(--kit-btn-h);font-size:var(--kit-fs-body);
+  font-family:inherit;padding:0 10px;border:1px solid var(--kit-line);
+  background:var(--kit-bg);color:var(--kit-fg);border-radius:var(--kit-radius)}
+.kit-input:focus,.kit-select:focus{outline:2px solid var(--kit-accent);outline-offset:-1px}
+.kit-label{font-size:var(--kit-fs-label);color:var(--kit-sub);
+  display:inline-flex;align-items:center;gap:6px}
+
+/* ---- バッジ（種別表示。2-3文字の装飾要素なので14px） ---- */
+.kit-badge{display:inline-block;font-size:var(--kit-fs-label);font-weight:700;
+  padding:1px 8px;white-space:nowrap;color:var(--kit-accent-fg);
+  background:var(--kit-accent);border-radius:var(--kit-radius)}
+.kit-badge.gray{background:var(--kit-sub)}
+.kit-badge.danger{background:var(--kit-danger)}
+.kit-badge.ok{background:var(--kit-ok)}
+.kit-badge.line{background:none;color:var(--kit-sub);border:1px solid var(--kit-line)}
+
+/* ---- 表 ---- */
+.kit-table{border-collapse:collapse;font-size:var(--kit-table-fs)}
+.kit-table th{background:var(--kit-table-head-bg);font-weight:700;text-align:left}
+.kit-table th,.kit-table td{border:1px solid var(--kit-line);
+  padding:var(--kit-table-pad-y) var(--kit-table-pad-x)}
+
+/* ---- レイアウト ----
+   .kit-side=左カラム一覧 / .kit-row=一覧の行 / 章・セクションの余白 */
+.kit-side{flex:0 0 var(--kit-side-w);border-right:1px solid var(--kit-line);padding:16px 0;
+  overflow-y:auto;max-height:calc(100vh - var(--kit-header-h));
+  position:sticky;top:var(--kit-header-h)}
+.kit-side .kit-item{padding:7px 18px;font-size:15px;cursor:pointer;
+  display:flex;gap:8px;align-items:baseline}
+.kit-side .kit-item:hover{background:var(--kit-hl)}
+.kit-side .kit-item.on{background:var(--kit-hl);font-weight:700;
+  border-right:3px solid var(--kit-accent)}
+.kit-side .kit-item .n{color:var(--kit-sub);font-size:13px;margin-left:auto}
+.kit-row{padding:12px 0;border-bottom:1px solid var(--kit-line)}
+.kit-row:hover{background:var(--kit-hl)}
+.kit-chapter{margin-top:var(--kit-gap-chapter)}
+.kit-section{margin-top:var(--kit-gap-section)}
+
+/* ---- 作法（CSSで強制できないものはコメントで残す） ----
+   ・本文16px/ラベル14px未満を新設しない（トークンを使えば守られる）
+   ・角丸と濃い色のborder-left/topを併用しない（--kit-radius:0が既定なのはこのため）
+   ・章間48px/セクション間28px（.kit-chapter/.kit-sectionを使う）
+   ・小さいボタン=アイコンのみ＋title、幅のあるボタン=文字
+   ・配布用単体HTMLにはこのファイルをインライン焼き込みする（<link>のまま配らない） */

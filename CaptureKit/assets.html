@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>制作画像｜CaptureKit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='414 291 285 285'%3E%3Cpath fill='%23fafafa' fill-rule='evenodd' d='M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z'/%3E%3Cpath fill='%23fafafa' d='M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f5;color:#172925;font:15px/1.6 "Inter","Hiragino Sans",sans-serif}header,main{padding:18px clamp(16px,5vw,70px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ccd4c9;background:#fff}header strong{display:flex;align-items:center;gap:8px;font-size:17px}header .kit-mark{width:22px;height:22px}a{color:#274e40}main{max-width:1600px;margin:auto}h1{font-size:clamp(25px,4vw,39px);margin:10px 0}button,select,input{font:inherit;color:inherit}button,select,input[type=search]{min-height:38px;border:1px solid #aeb9af;background:white;border-radius:6px;padding:5px 10px}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a44724;outline-offset:3px}.primary{background:#214b3c;color:white}.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0}#search{width:min(100%,320px)}#info{color:#475d52}ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px}li{min-width:0}.tile{width:100%;height:100%;text-align:left;padding:0;overflow:hidden;border-color:#ccd4c9}.tile img{width:100%;height:145px;object-fit:contain;display:block;background:repeating-conic-gradient(#e9ece6 0 25%,#f7f8f5 0 50%) 0 0/16px 16px}.tile strong,.tile small{display:block;padding:0 12px;overflow-wrap:anywhere}.tile strong{margin-top:8px}.tile small{color:#536459;margin-bottom:10px}dialog{width:min(1000px,95vw);max-height:94dvh;padding:14px;border:0;border-radius:10px;background:#f7f8f5;color:inherit}dialog::backdrop{background:#13231ddd}dialog img,dialog video{display:block;width:100%;height:65dvh;object-fit:contain}dialog footer{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}#caption{flex:1;min-width:120px;overflow-wrap:anywhere}#more{margin-bottom:30px}[hidden]{display:none!important}
+.media-label{display:grid;height:145px;place-items:center;background:#e8ece6;color:#46594f}.tile .media-label{margin:0}.snagit-help{margin:0 0 12px}.snagit-help summary{cursor:pointer;width:fit-content}#viewer-status{padding:16px;text-align:center}
+</style></head><body>
+<header><strong><svg class="kit-mark" viewBox="414 291 285 285" aria-hidden="true">
+  <path fill="currentColor" fill-rule="evenodd" d="M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z"/>
+  <path fill="currentColor" d="M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z"/>
+</svg>CaptureKit</strong><nav><a href="index.html">撮影カタログ</a>　<a href="https://github.com/Ino0190/Tools/blob/main/CaptureKit/README.md">使い方</a></nav></header>
+<main><h1>制作画像</h1><p>制作フォルダやSnagitの保存先を選ぶと、画像・動画をこのタブで見られます。</p>
+<div class="tools"><button class="primary" id="add">フォルダを追加</button><input hidden id="folderFiles" type="file" webkitdirectory multiple><button id="single">ファイルを選ぶ</button><button id="samples">見本を見る</button><input id="files" hidden type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.gif,.avif,.bmp,.ico,.snagx,.mp4,.mov"></div>
+<details class="snagit-help"><summary>MacでSnagitの保存先を選ぶには</summary><p>「フォルダを追加」の選択画面で ⌘⇧G を押し、<code>~/Pictures/Snagit</code> を入力します。保存先を変更している場合は、そのフォルダを選びます。</p></details>
+<div class="tools"><input type="search" id="search" aria-label="ファイル名・フォルダ名" placeholder="ファイル名・フォルダ名で検索"><select id="folder" aria-label="制作フォルダ"><option value="">すべてのフォルダ</option></select><select id="format" aria-label="ファイル形式"><option value="">すべての形式</option></select><select id="order" aria-label="並び順"><option value="name">名前順</option><option value="recent">更新が新しい順</option></select><button id="remove" disabled>選んだフォルダを外す</button></div>
+<p id="info" role="status">フォルダまたは画像を選んでください。</p><ul id="grid"></ul><button id="more" hidden>続きを表示</button></main>
+<dialog id="viewer" aria-label="ファイルを表示"><img id="original" alt=""><video id="movie" controls playsinline hidden></video><p id="viewer-status" role="status" hidden></p><footer><span id="caption"></span><button id="prev" aria-label="前の画像">←</button><button id="next" aria-label="次の画像">→</button><button id="close">閉じる</button></footer></dialog>
+<script src="vendor/fflate-0.8.3.js"></script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const formats=new Set(['svg','png','jpg','jpeg','webp','gif','avif','bmp','ico','snagx','mp4','mov']);
+const sortNames=new Intl.Collator('ja',{numeric:true});
+let rows=[],results=[],shown=0,current=0,serial=0;
+const urls=new Map();
+const isVideo=row=>row.format==='MP4'||row.format==='MOV';
+const previews=new Map();
+let revision=0,activePreviews=0,previewQueue=[];
+function source(row){
+  if(row.sampleUrl)return row.sampleUrl;
+  if(!urls.has(row)){
+    const type={SVG:'image/svg+xml',MP4:'video/mp4',MOV:'video/quicktime'}[row.format];
+    urls.set(row,URL.createObjectURL(type?row.file.slice(0,row.file.size,type):row.file));
+  }
+  return urls.get(row);
+}
+async function readSnagitPreview(file,version){
+  // Snagit stores its rendered preview separately from editable page assets.
+  let preview;
+  const archive=new fflate.Unzip(entry=>{
+    if(!/(^|\/)thumbnail\.png$/i.test(entry.name))return;
+    const chunks=[];
+    entry.ondata=(err,chunk,last)=>{
+      if(err)throw err;
+      chunks.push(chunk);
+      if(last)preview=new Blob(chunks,{type:'image/png'});
+    };
+    entry.start();
+  });
+  archive.register(fflate.UnzipInflate);
+  const chunkSize=64*1024;
+  for(let offset=0;offset<file.size && version===revision;offset+=chunkSize){
+    const end=Math.min(offset+chunkSize,file.size);
+    const chunk=await file.slice(offset,end).arrayBuffer();
+    if(version!==revision)return null;
+    archive.push(new Uint8Array(chunk),end===file.size);
+    if(preview)return preview;
+  }
+  return null;
+}
+function runPreviews(){
+  while(activePreviews<2 && previewQueue.length){
+    const {row,version,resolve}=previewQueue.shift();
+    activePreviews++;
+    readSnagitPreview(row.file,version).then(blob=>{
+      if(!blob||version!==revision)return null;
+      const url=URL.createObjectURL(blob);
+      urls.set(row,url);
+      return url;
+    }).catch(()=>null).then(resolve).finally(()=>{activePreviews--;runPreviews();});
+  }
+}
+function previewUrl(row){
+  if(!previews.has(row)){
+    previews.set(row,new Promise(resolve=>previewQueue.push({row,version:revision,resolve})));
+    runPreviews();
+  }
+  return previews.get(row);
+}
+function release(){
+  revision++;
+  observer.disconnect();
+  for(const job of previewQueue)job.resolve(null);
+  previewQueue=[];
+  previews.clear();
+  for(const url of urls.values())URL.revokeObjectURL(url);
+  urls.clear();
+}
+function mediaLabel(text){
+  const label=document.createElement('span');label.className='media-label';label.textContent=text;return label;
+}
+const pendingTiles=new WeakMap();
+const observer=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting || !target.isConnected)continue;
+    observer.unobserve(target);
+    previewUrl(pendingTiles.get(target)).then(url=>{
+      if(!target.isConnected)return;
+      if(!url){target.replaceWith(mediaLabel('プレビューなし'));return;}
+      target.src=url;
+    });
+  }
+},{rootMargin:'120px'});
+function append(){
+  const end=Math.min(shown+72,results.length),part=document.createDocumentFragment();
+  for(let i=shown;i<end;i++){
+    const row=results[i],li=document.createElement('li'),button=document.createElement('button'),img=new Image(),name=document.createElement('strong'),location=document.createElement('small');
+    button.type='button';button.className='tile';img.alt='';img.loading='lazy';name.textContent=row.file.name;location.textContent=row.path;
+    let tileMedia=img;
+    if(isVideo(row)){
+      tileMedia=mediaLabel('▶　動画 · '+row.format);
+    }else if(row.format==='SNAGX'){
+      img.onerror=()=>img.replaceWith(mediaLabel('プレビューなし'));
+      pendingTiles.set(img,row);observer.observe(img);
+    }else{
+      img.src=source(row);
+    }
+    button.append(tileMedia,name,location);button.onclick=()=>openImage(i);li.append(button);part.append(li);
+  }
+  get('grid').append(part);shown=end;get('more').hidden=end===results.length;
+}
+function render(){
+  const query=get('search').value.trim().toLocaleLowerCase(),folder=get('folder').value,format=get('format').value;
+  results=rows.filter(r=>(!folder||r.id===folder)&&(!format||r.format===format)&&r.path.toLocaleLowerCase().includes(query));
+  if(get('order').value==='recent')results.sort((a,b)=>b.file.lastModified-a.file.lastModified);
+  get('grid').replaceChildren();release();shown=0;append();get('remove').disabled=!folder;
+  get('info').textContent=rows.length?results.length+'件 / 全'+rows.length+'件':'フォルダまたは画像を選んでください。';
+}
+function updateFormats(){
+  const select=get('format'),selected=select.value;
+  select.replaceChildren(new Option('すべての形式',''));
+  for(const fmt of [...new Set(rows.map(r=>r.format))].sort())select.add(new Option(fmt,fmt));
+  select.value=[...select.options].some(o=>o.value===selected)?selected:'';
+}
+const samples = [
+  [
+    "湘南ジャズのポスター",
+    "shonan-jazz.png"
+  ],
+  [
+    "カワセミの切り絵",
+    "kingfisher.svg"
+  ],
+  [
+    "レモンの植物図",
+    "lemon-study.svg"
+  ],
+  [
+    "朝の稜線スケッチ",
+    "mountain-sketch.jpg"
+  ],
+  [
+    "読書室の平面図",
+    "reading-room.svg"
+  ],
+  [
+    "島の散策マップ",
+    "tide-island.png"
+  ],
+  [
+    "ブリキロボットの模型",
+    "tin-robot.webp"
+  ],
+  [
+    "藤沢カフェの収支表",
+    "cafe-budget.webp"
+  ]
+];
+function showSamples(){
+  const id='samples',group='作品見本';
+  if(!rows.some(row=>row.id===id)){
+    for(const [title,asset] of samples){
+      const extension=asset.split('.').pop(),name=title+'.'+extension;
+      rows.push({id,path:group+'/'+name,format:extension.toUpperCase(),sampleUrl:'samples/'+asset,file:{name,lastModified:0}});
+    }
+    rows.sort((a,b)=>sortNames.compare(a.path,b.path));
+    get('folder').add(new Option(group,id));
+  }
+  get('folder').value=id;get('format').value='';get('search').value='';
+  updateFormats();render();
+}
+function addFiles(input){
+  const files=Array.from(input.files);input.value='';if(!files.length)return;
+  const id=String(++serial),base=files[0].webkitRelativePath.split('/')[0]||'選択画像';
+  const group=[...get('folder').options].some(o=>o.text===base)?base+' ('+id+')':base;
+  const fresh=[];
+  for(const file of files){
+    const ext=file.name.split('.').pop().toLowerCase();if(!formats.has(ext))continue;
+    const rel=file.webkitRelativePath||file.name;
+    const path=file.webkitRelativePath?group+rel.slice(base.length):group+'/'+rel;
+    fresh.push({file,id,path,format:(ext==='jpeg'?'jpg':ext).toUpperCase()});
+  }
+  if(!fresh.length){get('info').textContent='選んだ場所には対応するファイルがありません。';return;}
+  rows=rows.concat(fresh).sort((a,b)=>sortNames.compare(a.path,b.path));
+  get('folder').add(new Option(group,id));get('folder').value='';get('format').value='';get('search').value='';updateFormats();render();
+}
+let viewVersion=0;
+function clearViewer(){
+  viewVersion++;
+  const movie=get('movie'),im=get('original');
+  if(movie.hasAttribute('src')){movie.pause();movie.removeAttribute('src');movie.load();}
+  movie.hidden=true;im.hidden=true;im.removeAttribute('src');get('viewer-status').hidden=true;
+}
+function viewStatus(message){
+  const status=get('viewer-status');status.textContent=message;status.hidden=false;
+}
+async function openImage(i){
+  if(i<0||i>=results.length)return;
+  clearViewer();current=i;
+  const version=viewVersion,row=results[i],viewer=get('viewer');
+  get('caption').textContent=row.path+'　'+(i+1)+' / '+results.length;
+  get('prev').disabled=i===0;get('next').disabled=i===results.length-1;
+  if(!viewer.open)viewer.showModal();
+  if(isVideo(row)){
+    const movie=get('movie');movie.hidden=false;movie.src=source(row);
+    movie.onerror=()=>{if(movie.hasAttribute('src') && version===viewVersion)viewStatus('このブラウザでは動画を再生できません。');};
+    return;
+  }
+  const im=get('original');
+  let url;
+  if(row.format==='SNAGX'){
+    viewStatus('Snagitのプレビューを読み込み中…');
+    url=await previewUrl(row);
+    if(version!==viewVersion||!viewer.open)return;
+    if(!url){viewStatus('このファイルの保存済みプレビューを表示できません。');return;}
+  }else{
+    url=source(row);
+  }
+  get('viewer-status').hidden=true;im.alt=row.file.name;im.hidden=false;
+  im.onerror=()=>{if(version===viewVersion && im.hasAttribute('src')){im.hidden=true;viewStatus('画像を表示できません。');}};
+  im.src=url;
+}
+get('samples').onclick=showSamples;
+if(new URLSearchParams(location.search).has('samples'))showSamples();
+get('add').onclick=()=>get('folderFiles').click();get('single').onclick=()=>get('files').click();
+for(const id of ['files','folderFiles'])get(id).onchange=e=>addFiles(e.target);
+get('search').oninput=render;get('folder').onchange=render;get('format').onchange=render;get('order').onchange=render;get('more').onclick=append;
+get('remove').onclick=()=>{const select=get('folder');if(!select.value)return;rows=rows.filter(r=>r.id!==select.value);select.selectedOptions[0].remove();select.value='';updateFormats();render();};
+get('next').onclick=()=>openImage(current+1);get('prev').onclick=()=>openImage(current-1);get('close').onclick=()=>get('viewer').close();
+get('viewer').onclose=()=>{if(!get('viewer').open)clearViewer();};
+get('viewer').onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();openImage(current+1);}if(e.key==='ArrowLeft'){e.preventDefault();openImage(current-1);}};
+</script></body></html>
