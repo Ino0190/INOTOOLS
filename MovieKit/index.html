@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>MovieKit · 動画編集</title><link rel="stylesheet" href="editor.css"><script defer src="jazz.js"></script><script defer src="curves.js"></script><script defer src="wave.js"></script><script defer src="water.js"></script><script defer src="svg-motion.js"></script><script defer src="../CaptureKit/vendor/fflate-0.8.3.js"></script><script defer src="artwork.js"></script><script defer src="gif.js"></script><script defer src="logo.js"></script><script defer src="editing.js"></script><script defer src="exchange.js"></script><script defer src="model3d.js"></script><script defer src="material.js"></script><script defer src="editor.js"></script></head>
+<body>
+<header class="appbar"><div class="brand"><span class="mark" aria-hidden="true">▸</span>MovieKit</div><span class="app-kind">動画編集</span><div class="actions"><button id="add">＋ 素材を追加</button><select id="format" aria-label="書き出し形式"><option value="mp4">MP4</option><option value="gif">GIF</option></select><button id="export" class="primary">↗ 書き出し</button></div></header>
+<main>
+<details class="kit-materials"><summary>他のKitから素材を作る</summary>
+<div><label>受け取り先 <select id="kitUse"><option value="clip">タイムライン</option><option value="logo">ロゴ専用クリップ</option><option value="overlay">選択クリップのロゴ</option></select></label>
+<fieldset id="makeKit" aria-label="素材を作るツール"><button data-maker="CadKit">CadKit · 3D</button><button data-maker="BezierKit">BezierKit · SVG</button><button data-maker="SketchKit">SketchKit · 手描き</button><button data-maker="CaptureKit">CaptureKit · 制作画像</button></fieldset></div></details>
+<div class="studio">
+<section class="monitor panel" aria-label="プレビュー"><div class="panelhead"><h2>プレビュー</h2><output id="previewPicked" hidden></output><span id="resolution">1280 × 720</span></div>
+<div class="stage"><canvas id="screen" width="1280" height="720" aria-label="編集結果のプレビュー"></canvas></div>
+<div class="transport"><button id="play" aria-label="再生">▶</button><button id="prevFrame" title="前のコマ（←）" aria-label="前のコマ">‹</button><button id="nextFrame" title="次のコマ（→）" aria-label="次のコマ">›</button><output id="clock">00:00.0</output><span class="slash">/</span><span id="length">00:00.0</span><input type="range" id="seek" min="0" max="0" step="0.01" value="0" aria-label="再生位置"></div></section>
+<aside class="inspector panel"><div class="panelhead"><h2>クリップ設定</h2><span id="number"></span></div>
+<div class="controls"><h3 id="sourceName">動画</h3><details id="waterPanel" hidden open><summary>波の塗り（このクリップ）</summary>
+<fieldset id="waterControls" aria-label="波の塗り"><div class="water-presets" aria-label="3本の配色"><button type="button" data-preset="sea">海の濃淡</button><button type="button" data-preset="rgb">光の三原色</button><button type="button" data-preset="none">線のみ</button></div>
+<div class="logo-fields"><label>対象の線<select id="waterLine"></select></label><label>重ね方<select id="waterBlend"><option value="normal">通常</option><option value="plus-lighter">加算（光）</option></select></label></div>
+<div class="water-color"><label>塗り色 <input id="waterColor" type="color"></label><button type="button" id="sameSeaColor">海と同じ青</button></div>
+<label>不透明度 <output id="waterAmount" for="waterOpacity"></output><input type="range" id="waterOpacity" min="0" max="100" step="1"></label></fieldset></details>
+<details id="partPanel" hidden><summary>SVGのグループと期間</summary>
+<div class="motion-picking"><label><input id="motionMulti" type="checkbox"> 複数選択</label>
+<label>プレビューで選ぶ対象<select id="pickMode"><option id="curvePick" value="curve">近くの線</option><option value="group">グループ</option><option value="part">個別の図形</option></select></label></div>
+<div class="logo-fields"><label class="part-target"><span id="groupLabel">グループ</span><select id="svgGroup"></select></label><label id="singlePart" class="part-target">動かす対象<select id="svgPart"></select></label>
+</div><div id="multiTargets" hidden><fieldset id="partChecks" aria-label="動かす対象を複数選択"></fieldset>
+<div class="pick-summary"><output id="pickedNames"></output><button id="clearPicked">選択を空にする</button></div></div>
+<fieldset class="motion-period"><legend>動かす期間（タイムライン）</legend><div class="pair"><label>開始（秒）<input id="motionStart" type="number" min="0" step="0.001"></label><label>終了（秒）<input id="motionEnd" type="number" min="0" step="0.001"></label></div><button id="motionReset">クリップ全体</button></fieldset><div class="logo-fields"><label>動き<select id="svgEffect"><option value="" disabled hidden>動きを選ぶ</option><option id="weaveEffect" value="weave" hidden>波線の追い越し</option><option id="waveEffect" value="wave" hidden>波のうねり</option><option value="bounce">上下に弾む</option><option value="sway">左右に揺れる</option></select></label>
+<label>1周期（秒）<input id="svgPeriod" type="number" value="2" min="0.25" max="15" step="0.25"></label></div>
+<div id="waveSettings" class="logo-fields" hidden>
+<label id="waveModeField">揺れ方<select id="waveMode"><option value="parallel">並行揺れ</option><option value="cross">入れ違い揺れ</option></select></label>
+<label><span id="amplitudeLabel">揺れ幅</span> <output id="waveAmount" for="waveStrength">100%</output><input id="waveStrength" type="range" min="0" max="150" step="5" value="100"></label></div>
+<output id="motionTarget"></output><div class="logo-tools"><button id="partApply">この期間に適用</button><button id="motionPlay">期間を再生</button></div></details><div class="pair"><label>開始（秒）<input id="start" type="number" min="0" step="0.01"></label><label id="endLabel">終了（秒）<input id="end" type="number" min="0" step="0.01"></label></div>
+<div id="modelView" hidden><label>3Dの見せ方<select id="modelMode"><option value="auto">ポーズ再生／静止モデルは回転</option><option value="orbit">カメラを一周</option><option value="fixed">カメラを固定</option></select></label><label>カメラの方位<select id="modelYaw"><option value="0">基準</option><option value="90">＋90°</option><option value="180">反対側</option><option value="-90">−90°</option></select></label></div>
+<button id="editMaterial" hidden>素材を編集</button>
+<div class="field"><label for="zoom">拡大率</label><output id="zoomValue"></output></div><input id="zoom" type="range" min="1" max="4" step="0.05" value="1">
+<div class="toolrow"><button id="focus" aria-pressed="false">◎ 拡大の中心</button><button id="arrow" aria-pressed="false">↗ 矢印を置く</button><button id="clearArrow" title="矢印を削除" aria-label="矢印を削除" hidden>×</button></div>
+<div class="toolrow"><button id="crop">画面を切り抜く</button></div>
+<label class="captionLabel" for="caption">字幕</label><textarea id="caption" rows="2" maxlength="180" placeholder="このクリップに表示する字幕"></textarea>
+
+<details id="logoPanel"><summary>動くロゴ</summary>
+<div class="logo-tools"><button id="logoNew">ロゴだけで作る</button><button id="logoOver">クリップに重ねる</button></div>
+<div id="logoSettings" hidden><h4 id="logoName"></h4><div class="logo-fields">
+<label>動き<select id="logoMotion"><option value="turn">回転</option><option value="pulse">拡大・縮小</option><option value="slide">上下移動</option><option value="still">素材のまま</option></select></label>
+<label>位置<select id="logoCorner"><option value="center">中央</option><option value="tl">左上</option><option value="tr">右上</option><option value="bl">左下</option><option value="br">右下</option></select></label>
+<label>サイズ（%）<input id="logoSize" type="number" min="10" max="80" step="1"></label>
+<label>1周の秒数<input id="logoPeriod" type="number" min="0.5" max="12" step="0.1"></label></div>
+<div class="logo-tools"><button id="logoGif">ロゴだけ透過GIF保存</button><button id="editLogoMaterial" hidden>ロゴの元データを編集</button><button id="logoRemove">ロゴ設定を解除</button></div></div></details>
+</div></aside></div>
+<section class="timeline panel" aria-label="タイムライン"><div class="panelhead"><h2>タイムライン</h2><span id="count"></span><div class="editing"><button id="undo" title="取り消す（⌘Z / Ctrl+Z）">↶ 戻す</button><button id="split">分割</button><button id="freeze">静止を挿入</button><label class="track-scale">表示倍率 <select id="trackZoom"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label></div></div>
+<div class="trackarea" id="trackScroll"><div id="trackContent"><div id="ruler" aria-hidden="true"></div><div id="rangeLane" title="ドラッグで区間を選択"><div id="rangeBand" hidden></div><span class="range-hint">ドラッグで期間を選択</span></div><div class="track" id="track"></div><div id="trimGuide" hidden></div><div class="playline" id="playline" aria-hidden="true"></div></div></div>
+<div class="range-tools">
+  <div role="group" aria-label="区間の指定"><button id="markIn" title="再生位置を始点に設定（I）">始点 I</button><button id="markOut" title="再生位置を終点に設定（O）">終点 O</button><output id="markTimes"></output><button id="clearMarks">区間解除</button></div>
+  <div role="group" aria-label="区間またはクリップの編集"><button id="cut">切り取り</button><button id="copy">コピー</button><button id="paste">貼り付け</button><button id="remove">クリップを削除</button><button id="keep">区間だけ残す</button></div>
+  <div role="group" aria-label="選択区間の再生と書き出し"><button id="loopRange">⟳ 区間ループ</button><button id="rangeExport">区間を書き出す</button></div>
+</div>
+<details id="motionSchedule"><summary>時間帯ごとの動き</summary>
+<p id="noMotionRows">SVGに適用した動きはまだありません。</p><ul id="motionRows"></ul></details>
+<div class="trackfoot"><span id="status" role="status" aria-live="polite"></span><div class="ordering"><button id="left" aria-label="クリップを前へ移動">← 前へ</button><button id="right" aria-label="クリップを後ろへ移動">後ろへ →</button></div></div></section>
+<div class="footer"><button id="archive">素材込みで保存</button><button id="save">編集JSONを保存</button><button id="open">編集を再開</button><span id="projectName"></span></div>
+</main>
+<video id="video" playsinline preload="auto" hidden></video>
+<input id="logoFile" type="file" accept=".glb,.svg,.png" hidden>
+<input type="file" multiple accept=".glb,.svg,.png,.jpg,.jpeg,.webp,video/*,.mov,.mp4,.webm,.m4v" id="files" hidden>
+<input type="file" multiple accept=".zip,.json,.glb,.svg,.png,.jpg,.jpeg,.webp,video/*,.mov,.mp4,.m4v,.webm" id="projectFiles" hidden>
+<dialog id="cropDialog" aria-labelledby="cropTitle"><h2 id="cropTitle">画面を切り抜く</h2><p>残したい部分をドラッグで囲んでください。</p><canvas id="cropView"></canvas><div class="crop-actions"><button id="cropReset">画面全体</button><button id="cropCancel">キャンセル</button><button id="cropApply" class="primary">適用</button></div></dialog>
+<dialog id="progress"><h2 id="progressTitle">MP4を書き出し中</h2><p>完了までこのタブを表示してください。</p><progress id="bar" max="1" value="0"></progress><div class="progressfoot"><output id="percent">0%</output><button id="cancel">キャンセル</button></div></dialog>
+</body></html>
