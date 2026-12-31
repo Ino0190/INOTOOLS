@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>INO TOOLS — 自作キット一覧</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='414 291 285 285'%3E%3Cpath fill='%23fafafa' fill-rule='evenodd' d='M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z'/%3E%3Cpath fill='%23fafafa' d='M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z'/%3E%3C/svg%3E">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Yu Gothic','游ゴシック','Noto Sans JP',sans-serif;background:#fafafa;color:#121212;font-size:16px;line-height:1.75}
+header{height:48px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #d8dde3;background:#fafafa;position:sticky;top:0;z-index:10}
+.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;margin-right:14px;color:#121212}
+.brand .kit-mark{width:22px;height:22px;display:block;flex:none}
+header nav{display:flex;gap:2px}
+header nav a{font-size:14px;color:#121212;text-decoration:none;padding:6px 10px}
+header nav a:hover{background:#edf2f4}
+.wrap{max-width:1000px;margin:0 auto;padding:0 28px 96px}
+.hero{padding:64px 0 20px}
+.hero h1{font-size:40px;line-height:1.3;color:#183251}
+.hero .lead{font-size:17px;max-width:780px;margin-top:18px}
+.stats{display:flex;gap:44px;margin-top:36px;flex-wrap:wrap}
+.stats div b{font-size:34px;color:#21537f;display:block;line-height:1.2}
+.stats div span{font-size:14px;color:#5e5e5e}
+h2{font-size:26px;color:#183251;margin-top:64px;clear:both}
+.shot{float:right;width:400px;max-width:46%;margin:8px 0 16px 28px;border:1px solid #d8dde3;display:block}
+h3{clear:both}
+h2 .en{font-size:14px;color:#94a3b8;font-weight:400;margin-left:12px;letter-spacing:.08em}
+h3{font-size:19px;color:#21537f;margin-top:40px}
+h3 .num{color:#94a3b8;font-weight:400;margin-right:10px;font-size:16px}
+p.desc{margin-top:8px;max-width:780px}
+ul.fx{list-style:none;margin-top:8px;max-width:780px}
+ul.fx li{padding-left:1.2em;text-indent:-1.2em}
+ul.fx li::before{content:'・'}
+.links{margin-top:10px;font-size:15px}
+.links a{color:#21537f;text-decoration:none;font-weight:700;margin-right:20px}
+.links a:hover{text-decoration:underline}
+.links .chk{color:#5e5e5e;font-weight:400;font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:24px;font-size:15px}
+th{background:#183251;color:#fafafa;padding:9px 12px;text-align:left;font-weight:700;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #d8dde3;vertical-align:top}
+td a{color:#21537f;font-weight:700;text-decoration:none}
+td a:hover{text-decoration:underline}
+td .sub{color:#5e5e5e;font-size:14px}
+code{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:16px;background:#edf2f4;padding:1px 5px}
+.note{margin-top:14px;font-size:14px;color:#5e5e5e;max-width:780px}
+footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:14px;color:#5e5e5e}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg class="kit-mark" viewBox="414 291 285 285" aria-hidden="true">
+  <path fill="currentColor" fill-rule="evenodd" d="M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z"/>
+  <path fill="currentColor" d="M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z"/>
+</svg>INO TOOLS</div>
+<nav><a href="index.html">ツール紹介</a><a href="#list">一覧</a><a href="#make">つくる</a><a href="#build">えがく</a><a href="#run">まわす</a><a href="#policy">流儀</a></nav>
+</header>
+<div class="wrap">
+
+<div class="hero">
+<h1>ダブルクリックで起動する、<br>自分の道具箱。</h1>
+<p class="lead">スライド、ダッシュボード、AWS構成図、表計算、ガント、ベジェ描画、3D CAD、スクショ整理、写真現像、授業コンソール。仕事と授業で毎回作っていたものを、ブラウザで使えるキットに削り出した。ビルドなし、クラウド送信なし、サブスクなし。見た目はDesignKitで揃え、AIからはkits-mcpで道具として呼ぶ。</p>
+<div class="stats">
+<div><b>12<small style="font-size:.5em">+2</small></b><span>キット＋土台（DesignKit・kits-mcp）</span></div>
+<div><b>0円</b><span>ランニングコスト</span></div>
+<div><b>0秒</b><span>ビルド時間</span></div>
+<div><b>file://</b><span>起動方法</span></div>
+</div>
+</div>
+
+<h2 id="list">一覧<span class="en">ALL KITS</span></h2>
+<table>
+<tr><th>キット</th><th>ひとこと</th><th>入口</th></tr>
+<tr><td><a href="SlideKit/slide-template.html">SlideKit</a></td><td>スライドをHTMLで作りPPTXに変換。ブラウザ上で直接編集<span class="sub">（移動・色・表・画像⌘V）</span></td><td><a href="SlideKit/pattern-catalog.html">パターン集</a> <a href="SlideKit/how-to-use.html">使い方</a></td></tr>
+<tr><td><a href="DashboardKit/demo.html">DashboardKit</a></td><td>ダッシュボード部品キット。KPI・グラフ・テーブル・テーマ6種</td><td><a href="DashboardKit/gym-demo.html">実例</a> <a href="DashboardKit/chart-gallery.html">グラフの型</a> <a href="DashboardKit/palette-map.html">配色</a></td></tr>
+<tr><td><a href="ArchKit/gym-demo.html">ArchitectureKit</a></td><td>ホバー詳細＋フローアニメ付きのAWS構成図。データ差し替えで量産</td><td><a href="ArchKit/fitbase-about.html">題材の説明</a></td></tr>
+<tr><td><a href="CadKit/index.html">CadKit</a></td><td>ブラウザ3D CAD。スケッチ拘束→押し出し・回転・有機ボディ</td><td></td></tr>
+<tr><td><a href="BezierKit/index.html">BezierKit</a></td><td>イラレ風ベジェ描画。画像トレース・筆線・可変線幅・うねり効果</td><td><a href="BezierKit/icons.html">アイコン集</a></td></tr>
+<tr><td><a href="SketchKit/index.html">SketchKit</a></td><td>iPadとApple Pencilで写真や図面をトレース。原寸から範囲を切り出し、下絵を固定して下書き・清書。透明PNG・SVGで共有</td><td><a href="SketchKit/README.md">使い方</a></td></tr>
+<tr><td><a href="GanttKit/index.html">GanttKit</a></td><td>触れるガントチャート。タイムカーソルで「その日の断面」を見る</td><td></td></tr>
+<tr><td><a href="CalcKit/index.html">CalcKit</a></td><td>エクセル相当の表計算。式・関数・複数シート。表をスライドやガントに書き出す</td><td><a href="CalcKit/README.md">仕様</a></td></tr>
+<tr><td><a href="CaptureKit/index.html">CaptureKit</a></td><td>Snagit代替。OS標準撮影＋日付カタログ＋検索。独自形式に縛られない</td><td></td></tr>
+<tr><td><a href="PictureKit/index.html">PictureKit</a></td><td>RAW現像・非破壊補正・クロップ・JPEG書き出し<span class="sub">（唯一のサーバー型: RAW現像にPythonが要るので手元で .venv を起こす。外へは送らない）</span></td><td><a href="PictureKit/README.md">使い方</a></td></tr>
+<tr><td><a href="DocKit/index.html">DocKit</a></td><td>ワークスペース中の.mdを1つのビューアで。直リンクで共有</td><td></td></tr>
+<tr><td><a href="ResearchKit/index.html">ResearchKit</a></td><td>調査の問い、版ごとの進化、採否、最終資料を1本で追跡</td><td><a href="ResearchKit/README.md">使い方</a></td></tr>
+<tr><td><a href="ClassroomKit/teacher-console.html">ClassroomKit</a></td><td>対面授業の教員コンソール。教材切替・投影用の時計・タイマー・あみだくじ・進行表</td><td><a href="ClassroomKit/kuji.html">くじ</a></td></tr>
+<tr><td><a href="DesignKit/index.html">DesignKit</a></td><td>全キット共通のデザインシステム。トークン・部品class・作法の正本<span class="sub">（design-kit.css 1枚）</span></td><td><a href="DesignKit/README.md">使い方</a></td></tr>
+<tr><td><a href="kits-mcp/README.md">kits-mcp</a></td><td>キット群をAIから道具として呼ぶMCPサーバー。12キット全部・89道具<span class="sub">（読む・書く・検査・図面の寸法編集・BOM・グラフ・班分け・現像）</span></td><td><a href="kits-mcp/設計書_kits-mcp_2026-11-13.md">設計書</a></td></tr>
+</table>
+<p class="note">リンクは全部このファイルからの相対パス。このページ自体もHTML1枚で、ワークスペースごと持っていけばそのまま動く。</p>
+
+<h2 id="make">つくる — 資料・可視化<span class="en">SLIDES / DASHBOARDS / DIAGRAMS</span></h2>
+<p class="desc">お客さん・チーム・授業に見せるものを作るキット群。共通の考え方は「正本はHTML、成果物は変換で出す」。ブラウザで確認しながら作り、確定したらPPTXやPNGに落とす。</p>
+
+<h3><span class="num">01</span>SlideKit</h3>
+<a href="SlideKit/pattern-catalog.html"><img class="shot" src="kits-img/slidekit.png" alt="SlideKit パターンカタログ" loading="lazy"></a>
+<p class="desc">スライドをHTMLで書き、python-pptxでPPTXに変換する。全要素が絶対座標のdata属性を持ち、変換後もPowerPointで文字・色を編集できる。ブラウザ側では✏️モードで移動・色・太字・箇条書き・ページ複製まで直接編集でき、編集結果は「変更をコピー」でKiroに貼り戻す。</p>
+<ul class="fx">
+<li>雛形コピー→中身差し替えが標準。独自CSSを書かない（PPTX互換が保証される範囲だけ使う）</li>
+<li>選択した文字枠の中をドラッグすると文字列を選択。枠線のドラッグでボックスを移動できます。</li>
+<li>PowerPointネイティブ箇条書き（Enterでマーカー継続・Tabでレベル送り）</li>
+<li>スクショ用プレースホルダーに⌘Vで画像差し込み。アス比自動フィット</li>
+<li>プレゼン中のポストイットメモ、パターン・図解カタログ同梱</li>
+<li>発表者ビュー（別窓に現在・次・ノート・時計・番号。本窓のページ送りに追従）</li>
+<li>PPTX→HTML の逆取り込み（pptx_to_html.py。他人のデッキを雛形の作法に。画像は images/、ノートは data-notes、変換できない要素は注記）</li>
+<li>図解相談: 「案だけコピー」「書き換え依頼をコピー」でKiroへの依頼文を生成する。外部APIへは送らず、クリップボードに置くだけ</li>
+<li>ページ追加メニューから「＋ガント」「＋表(CalcKit)」。別タブでGanttKit／CalcKitが開き、作った表やガントがデッキに1枚入る</li>
+</ul>
+<p>写真の「トリミング → 丸く切り抜く」でPictureKitの正円選択を使えます。丸枠に写真をドロップして差し替えたり、PictureKitで明るさ・色を調整して同じ枠に戻したりできます。PictureKitの切り抜きを透過PNGで貼り付け、SlideKitで投影時の画素数を確認できます。</p>
+<p class="links"><a href="SlideKit/slide-template.html">雛形</a><a href="SlideKit/pattern-catalog.html">パターン集</a><a href="SlideKit/diagram-catalog.html">図解カタログ</a><a href="SlideKit/how-to-use.html">使い方</a><span class="chk">検証: python3 SlideKit/run_check.py 対象.html</span></p>
+
+
+<h3><span class="num">02</span>DashboardKit</h3>
+<a href="DashboardKit/chart-gallery.html"><img class="shot" src="kits-img/dashboardkit.png" alt="DashboardKit グラフの型の一覧（折れ線・曲線・棒・横棒・円・ドーナツ・分割バー・サンキー）" loading="lazy"></a>
+<p class="desc">ダッシュボードを毎回ゼロから書かないための部品キット。空divにmountする方式で、KPIカード・グラフ・アラート・テーブル・期間切替・配色パネルが揃う。データはページ側の純関数で整形して渡す（キットは集計しない）。</p>
+<ul class="fx">
+<li>実カレンダー間隔の時間軸、週末帯、目標破線、予測は破線、日付クリック連携、グラフ上の注釈（施策開始日など）</li>
+<li>グラフ18種: 折れ線・なめらか・棒・横棒・円・ドーナツ・積み上げ・レーダー・ヒートマップ・サンキー（値ラベル・ホバー強調）・<b>カレンダーヒートマップ</b>（月の格子に段階色＋文字）・<b>状態タイムライン</b>（行×期間の帯・締切の縦線）・<b>ツリーマップ</b>（面積＝量・色＝区画か段階）・<b>樹形図</b>（分類・折り畳み・枝に条件や確率を書く場合分け・役職と顔写真の組織図）・<b>デンドログラム</b>（似たものを近い順にまとめるクラスター分析・切る距離でまとまりの数と色）。欠測つきの計測点（線を切り実測に丸）。<b>正常範囲</b>（絶対値／直近N点の平均±%／±σ）を帯で敷き、外れた点に赤い輪と「範囲外 N点」・<b>小さい工程表 gantt</b>（進捗の塗り・◆・今日の線・控えからの「+N日」。GanttKit のデータは <code>DK.fromGanttKit</code> でそのまま）・<b>予定カレンダー schedule</b>（日ごとの予定の文字・ほか N・種別の●）・<b>週の時間表 week</b>（時刻×曜日の格子に予定の箱・重なりは横並び）</li>
+<li><b>人手計画カード</b>: 作業区分ごとに 物量→必要工数→必要人数 vs 計画（＋/−で動かせる）→終了見込み→判定 を1枚に。物量予測から人の配置を決める</li>
+<li>印刷・PDF用レイアウト（操作部品を隠し白地・A4で要素が切れない。darkテーマでも白地）</li>
+<li>テーマ6種（seiryoku／pastel／corporate／dark／newspaper／awspurple）。色はCSSカスタムプロパティ経由で、ページ側に色を書かない</li>
+<li><b>型の選び方</b>: 型ごとに「向いている問い・データの形・向かないとき→代わりの型」の表を本体に持つ（<code>DK.chartGuide()</code>）。見せたいことから型を勧める <code>DK.suggestChart</code>、合わない使い方（円に7項目・負の値など）を知らせる <code>DK.chartAdvice</code>。<a href="DashboardKit/chart-gallery.html">グラフの型の一覧</a>で全部の型を見本つきで見比べられる</li>
+<li>配色パネルでhex直接編集→CSV保存で共有。本体はテスト659件で保護</li>
+<li>グラフを SlideKit に貼る: 作っているデッキに混ぜるなら kits-mcp の <code>dashboardkit_slide_block</code>（スライド上の枠を渡すと、凡例＝編集できる文字と位置付きの SVG を HTML の部品で返す。貼るだけで PPTX でも図形と文字のまま）。1グラフ1枚の別デッキでよければ <code>dashboardkit_to_pptx</code>（題・注・凡例は PowerPoint で編集できる文字、グラフは SVG）。GanttKit・ArchKit と同じ基準（slide-guard 停止0）</li>
+<li>CalcKit の表からグラフ: <code>dashboardkit_from_calc</code> は CalcKit で計算した値を読む（文字で保存された数・式の答えもそのまま使える）</li>
+</ul>
+<p class="links"><a href="DashboardKit/demo.html">部品カタログ</a><a href="DashboardKit/chart-gallery.html">グラフの型の一覧</a><a href="DashboardKit/gym-demo.html">実例（ジム会員ダッシュボード）</a><a href="DashboardKit/palette-map.html">配色マップ</a><span class="chk">検証: cd DashboardKit && npm test</span></p>
+
+<h3><span class="num">03</span>ArchitectureKit</h3>
+<a href="ArchKit/gym-demo.html"><img class="shot" src="kits-img/archkit.png" alt="ArchitectureKit FitBase構成図" loading="lazy"></a>
+<p class="desc">ホバーで役割説明、クリックでデータフローがアニメーションするAWS構成図。エンジンとデータを分離してあり、データファイル1本の差し替えで新しい図が作れる。全ノードに「このシステムでの役割」と試験ポイント（SAA/DEA）を書く規約。</p>
+<ul class="fx">
+<li>実例は架空パーソナルジムFitBase（25サービス・9フロー）。DashboardKitの実例と世界観を共有</li>
+<li>レイアウトは左=入力・中央=AWS・右=出力で固定。スライドにはPNG書き出しで貼る</li>
+<li>IaC（CloudFormation / CDK の template.json）から構成図データを自動生成（iac_to_archkit.py・主要30種）。概算料金の列（pricing-table.json・東京リージョンの目安）と合計表示</li>
+<li><b>現行→提案の差分</b>（<code>?diff=現行.js</code> で追加＝緑「新」・削除＝赤点線「廃」・変更＝橙、上に「追加3・削除1・料金 +$66/月」の帯）、<b>Well-Architected 自己点検</b>（図から機械で言えることだけを柱ごとに。「設計が悪い」ではなく「図には無い」）、<b>自動配置</b>（利用者→入口→アプリ→データ→分析の列・交差を減らす。IaC から起こした仮配置向け）、<b>PPTX 1枚</b>（図＋サービス・役割・概算の表）</li>
+</ul>
+<p class="links"><a href="ArchKit/gym-demo.html">実例（FitBase構成図）</a><a href="ArchKit/fitbase-about.html">FitBaseとは</a><a href="ArchKit/blank-demo.html">白紙デモ</a><span class="chk">検証: node ArchKit/archkit-check.js データ.js</span></p>
+
+<h3><span class="num">04</span>GanttKit</h3>
+<a href="GanttKit/index.html"><img class="shot" src="kits-img/ganttkit.png" alt="GanttKit タイムカーソル付きガント" loading="lazy"></a>
+<p class="desc">canvas製の触れるガントチャート。看板機能はタイムカーソルで、カーソルを任意の日付へドラッグすると「その日に何が動いているか」の断面が見える。ArchitectureKitと連動させると、構成図がその時点の状態で色付く。</p>
+<ul class="fx">
+<li>帯の端点をドラッグして日付を直接動かす。依存矢印は帯の先端から出る。ズームは週/日</li>
+<li>「表(CalcKit)で開く」でガント⇄表を往復できる。表で一気に入力→ガントでドラッグ調整→表に戻して集計</li>
+<li>スライドへ1枚として書き出し。Undo/Redoあり</li>
+<li>担当者ごとの負荷の行（重なる帯の数を濃さで）、日本の祝日（2025〜2027）、クリティカルパスの強調</li>
+<li><b>計画の控え（ベースライン）と遅れ</b>: 「📌 計画を控える」で当初計画を保存、以後はバーの下に薄い帯で元の計画、ずれを「+12日」（赤）／「−15日」（緑）、右上に「計画からの遅れ N件・最大 +M日」。<b>進捗率</b>（バーの中を塗り、今日の位置と比べて「遅れ Npt」）。<b>この時点の状況</b>をタイムカーソルの日について1段落の文に（進行中・今月開始/終了・次のマイルストーン・遅れ）。<b>日単位ズーム</b>（月＋日の2段ヘッダー・ISO 週番号・土日祝）。CalcKit 往復に控え・遅れ・進捗の列</li>
+<li>kits-mcp の <code>ganttkit_dashboard</code> で工程表を 1 枚のダッシュボードに（KPI・DashboardKit の小さい工程表・遅れの表・状況の文）</li>
+</ul>
+<p class="links"><a href="GanttKit/index.html">起動</a><span class="chk">検証: python3 GanttKit/check.py</span></p>
+
+<h3><span class="num">05</span>CalcKit</h3>
+<a href="CalcKit/index.html"><img class="shot" src="kits-img/calckit.png?v=cafe-f911a09217" alt="藤沢駅前の架空カフェの月次収支" loading="lazy"></a>
+<p class="desc">エクセルの代わりに使う表計算。式エンジンは自前パーサで、<code>eval</code>を使わない。セル参照・絶対参照・比較・連結に加えてSUM／IF／IFERROR／SUMIFS／VLOOKUP／INDEX・MATCH／EOMONTH／NETWORKDAYS／TEXTなど62関数。正本は<code>.calc.json</code>なので、保存ファイルをそのままKiroに渡して「この表を◯◯にして」で続きを頼める。</p>
+<ul class="fx">
+<li>フィルハンドル（式は相対シフト・連番・日付は+1日）、日付型はExcel互換シリアル値、列ヘッダ右クリックで並べ替え（行内の式が移動に追従）</li>
+<li>複数シートのタブ。シート間参照は<code>=収支!N21</code>で、シート名を変えると式が自動で追従する</li>
+<li>Excelと⌘C/⌘VでTSV往復。行列の挿入・削除で参照が追従、切れたら#REF!</li>
+<li>書き出しはSlideKitのスライド（表はPPTXで編集可能・グラフはDashboardKitのSVG）／GanttKitのガント／CSV／.xls。.xlsx の読み込み（全シート・式・日付・列幅・%¥桁区切りの書式・太字塗り色・結合。SheetJS同梱）</li>
+<li>条件付き書式（以上／以下／範囲／含む／空→塗り・文字色・太字、データバー）と簡易ピボット（行×列×合計/件数/平均。元が変わったら更新）</li>
+<li>GanttKitと表⇄ガントで往復（進捗%・控え開始/終了の列もガントの progress・控えに戻る）。kits-mcp から <code>calckit_values</code>（計算済みの値）・<code>calckit_to_xlsx</code>（式ごと Excel）・<code>calckit_to_pptx</code>（SlideKit の型で PPTX・guard 停止0）</li>
+</ul>
+<p class="links"><a href="CalcKit/index.html">起動</a><a href="CalcKit/README.md">仕様</a><span class="chk">検証: python3 CalcKit/check.py（式・書き出し30項目＋SlideKit往復E2E）</span></p>
+
+<h2 id="build">えがく — 描画・造形<span class="en">DRAWING / MODELING</span></h2>
+<p class="desc">イラレとFusionをやめられるか、を試している系統。まだ全部は置き換わらないが、日常の8割はこちらで済むようになってきた。</p>
+
+<h3><span class="num">06</span>BezierKit</h3>
+<a href="BezierKit/index.html"><img class="shot" src="kits-img/bezierkit.png" alt="BezierKit 描画画面" loading="lazy"></a>
+<p class="desc">ブラウザ製のベジェ描画ツール。ペン・アンカー編集・パス演算・文字のアウトライン化・レイヤーというイラレの基本に加えて、画像トレース（Schneider法の曲線フィット付き）と書道系の線表現を持つ。</p>
+<ul class="fx">
+<li>線のアピアランス: 線端（丸/切り/突出）・角（丸/尖り/面取り）・うねり（波線/ギザギザ）・破線・可変線幅・筆/抜き/掠れ。全部非破壊</li>
+<li>画像をドロップ→色数を選んでアウトライン化。色ごとにレイヤー分割、穴も抜ける</li>
+<li>イラストのトレースでは色面と主線を別レイヤーにし、細い線や小さな差し色を残して描き直せる。</li>
+<li>図面トレースは長方形の板の傾きを補正し、外形と丸穴を元画像に重ねて確認できる。板の実幅で校正すると、CadKitのスケッチで穴径と位置を編集できる。</li>
+<li>白黒の線図は線の中心をたどって折れ線に変換できる。CadKitで幅か高さを合わせると、正面図と側面図の開いた線や閉輪郭を同じ縮尺で編集できる。</li>
+<li>CadKitのMCPでは、PNG・JPEGの線図をBezierKitでトレースし、編集中のスケッチに追加する。SVGは直接取り込める。</li>
+<li>編集JSONに選択・レイヤーの編集範囲を添えてAIに渡す。MCPから範囲内の文字・アンカー・配色・整列を変更できる。</li>
+<li>AIの修正案を元の原稿で見比べて採用できる。受け渡し後に同じ図形を編集した場合は競合箇所を表示する。</li>
+<li>白いカード上の文字のコントラストを検査し、資料の色を使った修正案を採用前に見比べられる。</li>
+<li>ライブラリ（paper.js・opentype.js・pdf.js）と日本語フォント12本（Noto Sans/Serif CJK JP は日本語サブセット・ほか8書体）は vendor/ に同梱。外部参照ゼロ、ネットがなくても文字まで出る</li>
+<li>整える…（水平垂直の吸着・辺の長さ・左右対称化・角の統一。ライブプレビュー）と配色の差し替え（DesignKit／DashboardKitテーマ／自作パレットへ明るさ順で一括置換）</li>
+<li>幅ツール・シェイプビルダー・スムーズ・単純化・クリッピングマスク・ロックを基準に整列（FreeHand流）</li>
+<li>アイコンカタログ178個同梱（資料用52＝共通・人と役割・体とコンディション・物流・製造・データと機器・授業とリサーチ／道具用126）。カタログ⇄本体を往復して図案を編集できる。kits-mcp の <code>bezierkit_icons</code> で名前・タグから引いてスライドの色で SVG に、<code>bezierkit_illust_check</code> で Kiro が描いた SVG が PPTX に図形のまま渡るかを検査</li>
+<li>実物からのアイコン化を自動化した。ロゴや写真を渡すと、マスク→トレース→96×96正規化→カタログ反映→仕上がりの自動目視まで1コマンドで通る</li>
+<li>SVGの文字（&lt;text&gt;）は文字オブジェクトとして開く。行・大きさ・色・揃え・太字/明朝を引き継ぎ、そのまま打ち直せる（SketchKitの文字ツールの文字も）</li>
+<li>入稿: 画像や図形から白フチ付きのカットラインを作り、レイヤー3枚（デザイン／カットライン／トンボ）の .ai を出す。出す前に塗り足し・間隔・端からの距離を検査。Illustratorで保存し直すドロップレット付き（nyuko/）</li>
+</ul>
+<p class="links"><a href="BezierKit/index.html">起動</a><a href="BezierKit/icons.html">アイコンカタログ</a><a href="BezierKit/great-wave.svg">トレース例（神奈川沖浪裏）</a><span class="chk">検証: python3 BezierKit/cdp-check.py（17項目）／python3 BezierKit/icon-check.py</span></p>
+
+<h3><span class="num">07</span>CadKit</h3>
+<a href="CadKit/index.html#tinrobot"><img class="shot" src="kits-img/cadkit.png" alt="CadKit ブリキロボ（ゼンマイ・色付き）" loading="lazy"></a>
+<p class="desc">ブラウザで動く3D CAD。スケッチに拘束（水平・垂直・平行・直角・等長・一致）を付けて、押し出し・回転などのフィーチャーで形にする履歴ベースの流儀。背骨＋断面キーで作る有機ボディにも対応し、ゼブラ表示で面の張りを確認できる。</p>
+<ul class="fx">
+<li>平安京の歴史建築13点を収録（羅城門・朝堂院・豊楽院・内裏・大内裏・東寺・西寺・寝殿造5種・町家・掘立小屋）。内裏は内裏図と再現図に合わせて外郭築地・15門・殿舎29棟まで起こした</li>
+<li>作りながら確かめる仕組み: 資料をWikipediaから調べて保存、モデルの寸法をJSONで数値検証、仕上がりをスクリーンショットで自動目視。検証→書き出しは1コマンド</li>
+<li>図面SVG／PDF（三面図・第三角法・外形の寸法線・図枠）。線画SVGは隠れ判定の二分探索・曲面の輪郭・ベジェフィットで点数が約半分</li>
+<li>板金モード（メニュー「🧱 板金モード」）: 外寸・板厚・曲げ半径・K係数から、展開図SVG／DXF・曲げ表・穴の展開位置を出し、同じ定義で3D（曲げ弧つき・穴あき）を作る。式つきパラメータ（<code>W/2 - wall</code>）と、値を振って壊れる所を見る掃引つき。AIからは <code>sheetmetal_*</code> の5道具で操作できる</li>
+<li>組み立ての関節（円筒・ねじ・球・平面を追加。固定・回転・直動は従来のまま）と閉ループ（リンク機構）、動作解析: 駆動する関節を決めると、輪が閉じるように残りの関節を連立で解き、体を動かす。<code>motion.sweep</code> が、解けたか・出力の範囲・自由度・折り返し点(dead point)・枝の乗り換え・速度比・点の軌跡・干渉を表で返す。四節リンクとスライダークランクは解析解と 5×10⁻⁷ の誤差で一致。既存のロボットの組み立て（関節60・成分65）の行列は変更前と完全一致。AIは <code>component.* / joint.* / loop.* / assembly.solve / motion.sweep / kinematics.sample</code></li>
+<li>図面・アイソメの向き: モデルに「正面」を宣言（<code>drawingFront</code>。AIは <code>project.front</code>）すると、六面図・三面図・アイソメ・真上・手前・斜め上が、その正面側から見て描かれる。コントローラは操作者側（-z）で、レバーが左に出る。宣言のないモデルは従来どおり（紙の収まりで自動選択）。線画の出力経路は、はみ出す時だけ引いて収める（既存の撮影の構図は変えない）</li>
+<li>スケッチ拘束ソルバー v2（スケッチ単位で選ぶ・既存スケッチは不変）: 連立方程式の最小二乗で解き、<b>自由度</b>・冗長・矛盾を数で返す。距離・水平/垂直距離・角度・半径・直径・固定・同心・接線・点が線/円の上・中点・等半径の寸法拘束を足し、寸法は<b>式</b>（<code>W/2 - wall</code>）でパラメータに結べる。画面は拘束欄の「↔寸法・R半径・∠角度・⚓固定」、AIは <code>constraint.add/remove/list/solve</code>・<code>sketch.dof</code>。矛盾する拘束は足す前に断る</li>
+<li>円を真円（円弧）で押し出す（メニュー「○ 円を真円で作る」、AIの <code>project.new</code> は既定で真円）。STEPで穴が穴（円筒面）になり、板金のSTEPが 9.3MB→1.3MB、SolidCraftが穴29個を認識。保存済みのプロジェクトは変わらない（保存に <code>circleMode</code> の印が付くのは真円のときだけ）</li>
+<li>命令の統一入口（<code>CK_CMD</code>）: 板・穴・フィレット・面取り・殻・ブーリアン・移動・式つきパラメータ・質量/隙間/干渉/穴/肉厚の検査などを <code>{command, params}</code> の217命令にそろえ、AIが探す→実行→検査できる。まとめ実行は1つでも失敗したら全部巻き戻し、面・辺は座標で指し、遠い点は拒否する（<code>cadkit_find_commands / describe / call_command / batch / session</code>）</li>
+<li>溶接フレーム（<code>frame.*</code>）: 角パイプ・丸パイプ・平鋼・山形・溝形・H形の8断面を軸に沿って押し出し、留め（外側の角まで延ばして45°で切る）・T字のくり抜き・端板・ガセットをつける。切断表（長さ・端の角度・質量）と溶接表（溶接長）が出る。角パイプの正方形枠は質量・断面積が理論値と一致。<code>frame.box / frame.rect</code>で枠や箱の骨組みを1命令で作れ、画面（メニューの「溶接フレーム」）からも同じ命令で操作する</li>
+<li>形づくり・スケッチ・穴の命令: ロフト・スイープ・ミラー・パターン・尺度・スライス・面オフセット・接合ブレンド、スケッチのトリム/延長、穴（丸・座ぐり・皿・M6などのねじ穴）・抜き勾配・リブ。画面のメニュー「穴・ねじ・抜き勾配・リブ」からも使え、スケッチの拘束ボタンは接線・同心・中点・線上・円上・水平/垂直距離・直径・等半径が加わった。STEP/STLの書き出しは <code>cadkit_export</code></li>
+<li>断面図とDXF（<code>drawing.section / sixview / threeview</code>、<code>cadkit_drawing_files</code>）: 平面で切ってハッチ・全体寸法・穴径・断面積(mm2)つきで出し、六面図・三面図とあわせてDXF（R12・mm・層分け）にできる。別実装(ezdxf)でも読める。部品表は同じ部品を数量にまとめ（BOMと同じ基準）、番号の円は寸法の数字に重ならない</li>
+<li>編集画面をモデル・履歴・パラメータのタブと操作別の設定に整理。球・楕円体とスケッチに追従する管の作成、輪郭を投影したボディの塗り分け、背景透過PNGに対応</li>
+<li><a href="GameCenter-public/index.html">INO ARCADE</a>（<a href="https://ino0190.github.io/INOARCADE/">GitHub Pages</a>）からForklift Works、Fleet Battle、平安京、PetMessenger、羅占盤を開けます。<a href="GameCenter-public/logos.png">5作品のロゴ一覧</a>・<a href="GameCenter-public/assets/logos/fleet-battle.svg">Fleet Battleの銘板ロゴ</a>。</li>
+<li><a href="CadKit/forklift-yard/index.html">Forklift Works</a>は全6ステージの荷役ゲーム。<a href="ForkliftWorks-public/index.html">CadKit不要の単独版</a>でも遊べます。GitHub PagesのURLは<a href="ForkliftWorks-public/README.md">単独版README</a>に掲載しています。指定位置に降ろすと、完了個数と次の荷物を表示します。 ショベルと共通の黄色いヘッダーライン・操作ボタンを使い、荷重に応じて実録のエンジン音が変わります。<a href="CadKit/forklift-yard/checks/views/mobile-layout.jpg">スマホの運転画面</a>は完了・見回しと走行・荷役のタップ領域を分けています。<a href="CadKit/forklift-yard/checks/views/watch.jpg">自動運転を眺める</a>では積み込みから出庫まで連続観戦でき、視点と再生速度を選べます。<a href="CadKit/forklift-yard/checks/views/watch-overhead.jpg">俯瞰</a>は車体を画面中央に置いて追従します。走行・昇降・前後傾を同時に操作できます。開始図と<a href="CadKit/forklift-yard/checks/views/guidance.webp">動く矢印</a>で荷物と置き場所を案内します。運転席で上下左右を見回し、丸いハンドル越しに<a href="CadKit/forklift-yard/checks/views/steering-instruments.jpg">速度計</a>を確認できます。<a href="CadKit/forklift-yard/checks/views/guard-lights.jpg">前照灯とウインカーの比較</a>。<a href="CadKit/forklift-yard/checks/views/cab-beam.jpg">上梁を上げた運転席</a>・<a href="CadKit/forklift-yard/checks/views/cab-roof-mirrors.jpg">屋根の高さとミラー取付部の比較</a>・<a href="CadKit/forklift-yard/checks/views/mirror-views.jpg">後方と足元のミラー映像</a>。<a href="CadKit/forklift-yard/checks/views/cargo-feedback.jpg">荷物ごとの配置・傷の通知と指示書</a>。<a href="CadKit/forklift-yard/checks/views/vehicle-comparison.jpg">車体の変更前後</a>。<a href="CadKit/forklift-yard/checks/views/operator-fit.jpg">ヘルメットと着座姿勢の変更前後</a>・<a href="CadKit/forklift-yard/checks/views/operator-controls.webp">手元とペダルの動き</a></li>
+<li><a href="CadKit/forklift-yard/index.html">Forklift Worksの2.5t標準車</a>に、弧を描く後部ウェイト、短い後方排気管、荷重に応じたエンジン・油圧音を採用。観戦では荷物の底を約13cmに保って搬送し、置き面の手前で減速します。<a href="CadKit/forklift-yard/checks/views/body-logo.jpg">白い車体ロゴ</a>・<a href="CadKit/forklift-yard/checks/views/operator-controls.webp">ハンドルと両手の動き</a>・<a href="CadKit/forklift-yard/checks/views/hydraulic-controls.webp">荷役レバーの操作</a>・<a href="CadKit/forklift-yard/checks/views/vehicle-lights.jpg">前照灯・後退灯・ブレーキ灯</a>。<a href="CadKit/forklift-yard/checks/views/rear-comparison.jpg">後部の変更前後</a>・<a href="CadKit/forklift-yard/checks/views/engine-load.wav">音の試聴</a>・<a href="CadKit/models/forklift-works-25.cadkit.json" download>標準車のCadKitモデル</a>・<a href="CadKit/models/forklift-25-study.cadkit.json" download>外観試作</a></li>
+<li><a href="CadKit/index.html?allowFileOCCT=1#excavator-21">20トン級の油圧ショベル</a>は、クローラー式の車体と油圧シリンダー、バケットの四節リンクを備えた可動モデル。<a href="CadKit/models/excavator-21-preview.jpg">全体像</a>・<a href="CadKit/models/excavator-21-views.jpg">各方向と細部</a></li>
+<li><a href="ShovelWorks-public/index.html">ショベルワークス単独版</a>（<a href="ShovelWorks-public/README.md">遊び方・公開方法</a>／<a href="CadKit/excavator-works/index.html">制作版</a>）は、実録音と運転席の計器を備えた油圧ショベルで、ダンプへの5 m³の積み込み・盛土・縦長の粘土溝の掘削を操作でき、運転手の手足も見学できる3Dゲーム。</li>
+</ul>
+<p class="links"><a href="CadKit/index.html">起動</a><a href="平安京/models/アセット資料.html">平安京アセット資料</a><span class="chk">検証: 画面内 #test で回帰一式／python3 CadKit/shot-check.py</span></p>
+
+<h2 id="run">まわす — 日々の運用<span class="en">DAILY OPERATIONS</span></h2>
+<p class="desc">派手さはないが毎日触るもの。ファイルがどこにあるか・何だったかを思い出す時間を削る。</p>
+
+<h3><span class="num">08</span>CaptureKit</h3>
+<p><a href="CaptureKit/assets.html">制作画像を見る</a> — 制作画像とSnagitの保存先を選び、SVG・写真・撮影プレビュー・動画を閲覧できます。<a href="CaptureKit/assets.html?samples=1">ポスターや図面など8点の見本を見る</a></p>
+<a href="CaptureKit/assets.html?samples=1"><img class="shot" src="kits-img/capturekit.png?v=portfolio-b2ac18125a" alt="CaptureKitで8点の作品見本を開いた画面" loading="lazy"></a>
+<p class="desc">Snagitの独自形式が使いにくい問題への回答。撮影はmacOS標準のscreencaptureに任せ（常にPNG/MOV）、キットは保存・日付カタログ・検索を担う。撮った画像はクリップボードにも入るので、SlideKitのプレースホルダーへ⌘V直行できる。</p>
+<ul class="fx">
+<li>CaptureKit.appをダブルクリック→撮影/クロップ/録画。範囲選択中スペースでウインドウ認識</li>
+<li>カタログはfile://のビューアで日付順・検索・タグ。Snagit資産の取り込みスクリプトも準備済み</li>
+<li>画像の中の文字で検索（macOS Visionでオフライン文字認識）。最後に撮ったもの・今日の分・保存先の入口。Snagit経由の印</li>
+<li>ホットキーは ⌃⇧⌘C 推奨（⇧⌘C は Snagit が常駐していると取られる）</li>
+<li>アプリ別の絞り込み（Snagit のウインドウ名からアプリを取り出して件数順のチップ・上位10＋ほか N）。kits-mcp から <code>capturekit_tag</code>（タグ・グループ・メモを控え付きで書く）と <code>capturekit_to_slide</code>（画像を SlideKit の型で PPTX に・guard 停止0）</li>
+</ul>
+<p class="links"><a href="CaptureKit/index.html">カタログ</a></p>
+
+<h3><span class="num">09</span>PictureKit</h3>
+<p class="desc">Lightroom／Photoshopから日常の写真作業を移すRAW現像・画像編集Kit。RAWをローカルで開き、非破壊recipeで補正してフルサイズJPEGへ書き出す。<b>12キットで唯一のサーバー型</b>: RAWのデコードにPython（rawpy）が要るので、手元で <code>.venv</code> を起こして <code>127.0.0.1</code> だけで動かす。file:// では開けないが、外へは何も送らない。</p>
+<ul class="fx">
+<li>露出・色温度・Tint・明暗・質感・彩度、RGBヒストグラム、5点トーンカーブ、白黒、90°回転</li>
+<li>1:1／3:2／4:3／16:9クロップ、Before／After、preset、recipe JSON保存／再読込</li>
+<li>選択マスクの50%等高線を画像なしの編集可能SVGとしてコピーし、BezierKit／CadKitへ渡せる</li>
+<li>複数の写真フォルダをカタログに登録して横断検索。選んだ写真に露出・WBなどを同期し、元写真・レイヤー・現像設定・LUTを作品ファイルで持ち運べる。</li>
+<li>カタログのサムネイルから2枚を選び、同じ位置を等倍で見比べる。一覧と比較画面で星・採否を付け、フォルダをまたいで候補を絞り込める。</li>
+<li>同じ写真の上で比較枠をドラッグし、補正前後を見比べる。名前付きの現像別案、補正同期のプレビューと取り消し、レイヤーごとのカーブ・色相調整にも対応。</li>
+<li>RAWの現像結果をカメラ内JPEGと等倍比較できる。K-3のフルサイズPEFは6016×4000、SIGMA fpの6K・14bit DNGは6000×4000で書き出し、実機サンプルでApple現像との画素位置を確認した。</li>
+<li>カメラ内プレビュー・現像別案・外部画像を参照しながら露出とWBを調整。白飛び・黒つぶれを写真上に表示し、フォルダをまたぐ選別条件を名前で保存してMCPから呼び出せる。</li>
+<li>RAW＋JPEGを1コマで管理し、参照と編集後のRGBを固定点で測定。切り抜き境界を白・黒背景で修正。外付けドライブの写真は仮現像用に保存し、再接続後に元RAWから書き出せる。</li>
+<li>明暗・カーブ・色・WBなど、選んだ補正をユーザー現像プリセットに保存。別の写真に適用し、1回のUndoで元に戻せる。</li>
+<li>カタログで選択写真に現像プリセットを一括適用し、2枚の測定点から露出・WBを合わせられる。書き出しはJPEG・PNG・TIFFの仕上がりを等倍で確認して保存できる。</li>
+<li>試し書き出しを固定して比較枠を動かしながら元写真を現像し、同じ条件で出力した調整前後を見比べられる。</li>
+<li>写真上の切り抜き枠と仕上がりの余白を指定。画像編集でもベジェ・楕円・なげなわなどで選択し、レイヤーコピーやグラデーションによる部分補正ができる。</li>
+<li>写真上で正円を動かしてアイコンを作成。正円・ベジェなどの選択範囲を、輪郭ぴったりまたは指定サイズの透過PNGで保存できる。</li>
+<li>JPEGは1枚ごとの容量上限をKBで指定できる。作品一覧と詳細用の大小2枚を等倍で確認し、1つのZIPにまとめて保存できる。</li>
+<li>自動切り抜きの境界を等倍・4倍で確認し、原寸1pxからのブラシで消去・復元して透過PNGに保存・コピーできる。元写真とのドラッグ比較やブラシのUndo・Redoに対応し、記録したマスクと筆跡を作品ZIPで持ち運べる。</li>
+<li>切り抜きPNGを元写真の位置に重ねたり、指定サイズの中央に余白付きで配置したりできる。寸法・余白・背景色を保存できる。複数フォルダから選んだ写真の切り抜き結果を白・黒背景で一覧確認し、ブラシ修正を写真ごとに記録できる。次回も同じ構図で編集を再開でき、失敗分の再試行とZIP一括保存に対応する。</li>
+<li>角丸・余白・透かしを反映したPNGを貼り付け先の背景色で確認し、書き出しプレビューから透明度を保ったままコピーできる。</li>
+<li>書き出し時の透かしには文字・PNG・SVGを選べる。プレビューで配置し、大小JPEGでは詳細用だけにも入れられる。</li>
+<li>Photoshop用に、縮小や透かしを反映した統合PSDと、マスク・位置・不透明度を保持した原寸のレイヤー付きPSDを書き出せる。</li>
+<li>トーンカーブ、色相・彩度、露光量を段ごとに編集できる。編集用PSDには、段の順番・有効状態・クリッピング先・数値をPhotoshopの調整レイヤーとして保存する。</li>
+<li>星（1〜5キー）・キーワード・撮影日・機種で絞り込み。書き出しプリセットと一括書き出し（進捗・中止）</li>
+<li>kits-mcp から: <code>picturekit_to_slide</code>（現像して SlideKit の型で PPTX・guard 停止0）／<code>picturekit_contact_sheet</code>（絞り込んだ写真の一覧 PNG）／<code>picturekit_palette</code>（写真の主要色→BezierKit の配色差し替えへ）／<code>picturekit_auto</code>（自動補正を recipe に）</li>
+</ul>
+<p class="links"><a href="PictureKit/index.html">起動</a><a href="PictureKit/README.md">使い方</a><span class="chk">検証: PictureKit直下で .venv/bin/python check.py</span></p>
+
+<h3><span class="num">10</span>DocKit</h3>
+
+<p class="desc">ワークスペースに散らばる.mdを1つのビューアで読む。#p=パスの直リンクが作れるので、「あのメモどこ」がリンク1本で済む。カタログは読み取り専用、正本は常に.md側。</p>
+<ul class="fx">
+<li>プロジェクト別一覧・検索（題・抜粋・本文）・関連文書の自動検出。選択した箇所をKiroへの依頼文としてコピーできる</li>
+<li>Kiroのルール（steering）とスキルの専用カタログ付き。参照切れのリンクと、常時読み込みの膨張を検知する</li>
+<li>被リンク: 開いている .md をどこが参照しているかを一覧（相対リンク・絶対パス・#p= 直リンク）。参照切れは明示参照（リンク・直リンク・コード内パス）だけを数え、同名が複数で決まらないものは「曖昧」として別に出す</li>
+<li>検索は題・抜粋で先に引き、「本文も探す」で本文のチャンクを読み込んで本文一致を足す（一致行の抜粋つき）。kits-mcp から <code>dockit_ledger</code>（決定・宿題台帳。<code>dockit_rescan</code> が台帳も作り直す）・<code>dockit_recent</code>（直近に変わった文書）・<code>dockit_to_docx</code>（md→Word。Word/Excel/PPTX の納品3点）</li>
+</ul>
+<p class="links"><a href="DocKit/index.html">ビューア</a><a href="DocKit/skills.html">ルール・スキル一覧</a><span class="chk">検証: python3 DocKit/check.py</span></p>
+
+<h3><span class="num">11</span>ResearchKit</h3>
+<p class="desc">Quick調査や企業分析を、依頼文だけで終わらせず、V1〜Vnの質問・受領結果・人間の違和感・次版の変更まで残す。主張を採用／不採用／保留／要検証に分け、最終資料へ何が残ったかを追跡する。</p>
+<ul class="fx">
+<li>案件Markdownを走査し、調査の進化と採否台帳を1画面に表示。正本はプレーンな.md</li>
+<li>Quick初回依頼と案件記録テンプレートをコピーし、同じ型で次の調査を始められる</li>
+<li>詳細本文はDocKitへ直リンク。閲覧機能を二重実装しない</li>
+<li>主張ごとの確度（高・中・低・未評価）で色分け・絞り込み。出典URLの到達チェック（押した時だけ外へ接続）</li>
+<li>Kiro が回す: kits-mcp の <code>researchkit_request</code>（Quick に貼る依頼文）→ <code>researchkit_ingest</code>（Quick の docx か Kiro の調査 md を版として取り込み、本文・受領索引・案件 md の V 行・仮説検証の候補を作る）→ <code>researchkit_review_brief</code>（レビューの材料。DocKit の関連文書つき）→ <code>researchkit_add_review</code>（レビュー保存・採否台帳・現在版を更新）。ブラウザの9手順が「貼る・落とす・頼む」の3つに</li>
+</ul>
+<p class="links"><a href="ResearchKit/index.html">調査台帳</a><a href="ResearchKit/README.md">使い方</a><span class="chk">検証: python3 ResearchKit/check.py</span></p>
+
+<h3><span class="num">12</span>ClassroomKit</h3>
+<a href="ClassroomKit/teacher-console.html"><img class="shot" src="kits-img/classroomkit.png" alt="ClassroomKit 教員コンソール" loading="lazy"></a>
+<p class="desc">HTML教材を使う対面授業のための教員コンソール。以前担当した教育案件のときに思いついたまま日の目を見なかったアイデアを、単一HTML＋設定ファイル1本の形で具現化した。教材切替や進行の道具が教卓のブラウザ1画面に収まる。</p>
+<ul class="fx">
+<li>班分け（人数か班数・固定して作り直し・大きな表示）と座席表（机の配置は設定JSON・ランダム／前回と同じ／班ごと）。結果は groups-／seats-YYYYMMDD.json に保存</li>
+<li>投票（問いと選択肢→外部フォームURLがあれば選択肢ごとのQR、無ければ挙手カウンターと棒グラフ。polls-YYYYMMDD.json）。QRは vendor/ 同梱</li>
+<li>授業の進行表（設定の <code>CLASSROOM_PLAN</code> を「▶ 次へ」で歩き、今の区切り・残り・次・計画との遅れ/先行を時計欄に）。「💾 今日の記録」で出席・指名・班・座席・投票・進行表・付箋を <code>class-YYYYMMDD.json</code> に。kits-mcp の <code>classroomkit_day</code>（まとめの文）・<code>classroomkit_attendance_to_calc</code>（出席履歴→CalcKit の○×と出席率）・<code>classroomkit_poll_to_slide</code>（投票→棒グラフのスライド・guard 停止0）</li>
+<li>kits-mcp の <code>classroomkit_timetable</code> で授業の予定を DashboardKit に（月の予定カレンダー＋週の時間表・CLASSROOM_PLAN の区切り）</li>
+</ul>
+<p class="links"><a href="ClassroomKit/teacher-console.html">コンソール</a><a href="ClassroomKit/kuji.html">あみだくじ</a><span class="chk">検証: python3 ClassroomKit/check.py</span></p>
+
+<h2 id="base">土台 — 共通の見た目とAIの手<span class="en">DESIGN SYSTEM / MCP</span></h2>
+<p class="desc">キットそのものではないが、12本を支える2つ。見た目を揃える正本と、AIから道具として呼ぶ口。</p>
+
+<h3><span class="num">13</span>DesignKit</h3>
+<p class="desc">全キット共通のデザインシステム。トークン（本文16px・ラベル14pxの下限・角丸0既定）、部品class（<code>.kit-header</code> <code>.kit-btn</code> <code>.kit-table</code> …）、作法を <code>design-kit.css</code> 1枚に焼き込み、各キットは2行で読み込む。構造・サイズ・文字だけ共通にし、配色は各キットが <code>--kit-*</code> を上書きしてテーマにする。</p>
+<ul class="fx">
+<li>css を変えると読み込んでいる全キットの見た目が一斉に変わる（戻すのも1か所）</li>
+<li>BezierKitの配色差し替え・DashboardKitのテーマは、このトークンを参照する</li>
+</ul>
+<p class="links"><a href="DesignKit/index.html">見本</a><a href="DesignKit/README.md">使い方</a><span class="chk">検証: python3 DesignKit/check.py</span></p>
+
+<h3><span class="num">14</span>kits-mcp</h3>
+<p class="desc">キット群をAIから道具として呼ぶためのMCPサーバー（Python・stdio・1本）。Kiro に登録すると <code>@kits</code> で12キット全部・89の道具が使える。読む（CalcKitの正本・CaptureKitの記録・DocKitの検索と被リンク・ResearchKitの主張台帳・図面の寸法一覧・BOM）、書く（CalcKit・GanttKit・ArchKit・ClassroomKitの正本、BezierKitの書き出し／整える／配色／カットライン／入稿.ai、CadKitの線画／三面図／寸法編集／プロジェクト保存、SlideKitのPPTX往復、PictureKitの現像書き出し、DashboardKitのグラフとダッシュボード）、PPTXに落とす（GanttKitの工程表・ArchKitの構成図・DashboardKitのグラフを SlideKit の型で。slide-guard 停止0）、検査を回す。書く時は必ず控えを残す。キット本体は Chrome（headless・5分で閉じる）の中でそのまま動かし、LLMは内蔵しない。</p>
+<ul class="fx">
+<li>「胴の幅を60にして保存して」→ <code>cadkit_set_dimension</code> が図面の寸法を結び先の3Dパラメータに書き戻し、三面図とプロジェクトJSONを吐く</li>
+<li><code>KITS_ROOT</code> で場所を解くので、ワークスペースごと持っていけば動く。自己検査 <code>check.py</code>（a〜y・89道具・約12分）。git 管理（<code>.venv</code>・<code>out/</code>・控えは ignore）</li>
+</ul>
+<p class="links"><a href="kits-mcp/README.md">使い方</a><a href="kits-mcp/設計書_kits-mcp_2026-11-13.md">設計書</a><span class="chk">検証: kits-mcp/.venv/bin/python kits-mcp/check.py</span></p>
+
+<h2 id="policy">流儀<span class="en">HOUSE RULES</span></h2>
+<ul class="fx" style="margin-top:16px">
+<li><b>file://で動く。</b>ビルドシステムなし、バンドラーなし、サーバーなし。ダブルクリックが唯一のデプロイ</li>
+<li><b>エンジンとデータを分ける。</b>ArchitectureKit・DashboardKit・GanttKitはデータファイル差し替えで量産する。ロジックをデータ側に書かない</li>
+<li><b>変更したら回帰テスト。</b>各キットにチェッカーがあり、機能追加のたびにテストも足す。壊れたまま進めない</li>
+<li><b>日本語入力を壊さない。</b>Enter で確定する欄は変換確定の Enter（<code>isComposing</code>）を見分ける。2026-11-15 に Chrome/Edge/Firefox/MDN の modern-web-guidance（legacy-scan）で11か所を見つけて直し、各キットの検査に入れた</li>
+<li><b>見た目は共通ヘッダーで揃える。</b>丸に井桁マーク＋キット名の48pxヘッダー。配色は各キットの文化を残す（雰囲気は揃える、完全には揃えない）</li>
+<li><b>キット同士がつながる。</b>CalcKitの表→SlideKitに1枚として／GanttKitのガントへ。ガント→CalcKitに戻して集計。グラフはDashboardKitが描く。CaptureKitのスクショ→SlideKitに⌘V。PictureKitの選択輪郭→BezierKit／CadKitへ。BezierKitのアイコン→各キットのUIへ。CadKitの部品表（BOM）→CalcKitの正本へ。FitBaseという架空ジムをArchitectureKitとDashboardKitの実例で共有</li>
+<li><b>正本は常にプレーンなファイル。</b>HTML・md・JSON・JSのどれかで、独自バイナリ形式を作らない。10年後も開ける</li>
+<li><b>書くのはAI、直すのは人。</b>どのキットもLLMを内蔵していない。代わりに、正本をKiroが読み書きできるテキストにして、規約で書き方を縛り、出来を機械が確認する（各キットのチェッカー・スクリーンショットの自動目視）。AIへの依頼はクリップボード経由か、kits-mcp（手元のMCPサーバー）経由。外部へは何も送らない</li>
+</ul>
+
+<footer>INO TOOLS — Kiroと作るローカルツール群。このページ自体もHTML1枚（kits.html）。</footer>
+</div>
+<script>
+'use strict';
+const sectionIds=new Map([
+  ['SlideKit','slidekit'],['DashboardKit','dashboardkit'],['ArchitectureKit','archkit'],
+  ['GanttKit','ganttkit'],['CalcKit','calckit'],['BezierKit','bezierkit'],['CadKit','cadkit'],
+  ['CaptureKit','capturekit'],['PictureKit','picturekit'],['DocKit','dockit'],['ResearchKit','researchkit'],['ClassroomKit','classroomkit'],['DesignKit','designkit'],['kits-mcp','kitsmcp']
+]);
+document.querySelectorAll('h3').forEach(heading=>{
+  const name=[...sectionIds.keys()].find(key=>heading.textContent.includes(key));
+  if(name)heading.id=sectionIds.get(name);
+});
+const target=document.getElementById(location.hash.slice(1));
+if(target)requestAnimationFrame(()=>target.scrollIntoView());
+</script>
+<!-- 工数計算テンプレートの時給単価は利用者が入力します。 -->
+</body>
+</html>
