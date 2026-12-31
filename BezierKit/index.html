@@ -2924,21 +2924,21 @@ function setCornerR(radius,doPush){
 }
 function roundCorners(radius){setCornerR(radius,true);}
 // ---- 文字（OpenTypeフォント→ベジェ） ----
-// Noto 4本は日本語サブセット化して vendor/fonts/ に同梱（fonttools・CJK統合漢字ブロック全部U+4E00-9FFF＋かな記号・縦書きGSUBはgetPathで未使用のため除外。再生成: vendor/fonts/make_noto_subset.sh）
+// Noto 4本は日本語サブセット化して fonts/ に同梱（fonttools・CJK統合漢字ブロック全部U+4E00-9FFF＋かな記号・縦書きGSUBはgetPathで未使用のため除外。再生成: fonts/make_noto_subset.sh）
 const fontRegistry=new Map([
- ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:5,url:'vendor/fonts/NotoSansCJKjp-Regular.subset.otf'}],
- ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:5,url:'vendor/fonts/NotoSansCJKjp-Bold.subset.otf'}],
- ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:7,url:'vendor/fonts/NotoSerifCJKjp-Regular.subset.otf'}],
- ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:7,url:'vendor/fonts/NotoSerifCJKjp-Bold.subset.otf'}],
- // Google Fonts公式リポジトリのTTF（CORS可・サイズ確認済み 2026-07-28）。増やすときはこの形式で追記
- ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:4,url:'vendor/fonts/ZenMaruGothic-Regular.ttf'}],
- ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:4,url:'vendor/fonts/ZenMaruGothic-Bold.ttf'}],
- ['shippori',{label:'しっぽり明朝',mb:9,url:'vendor/fonts/ShipporiMincho-Regular.ttf'}],
- ['klee',{label:'ペン字（Klee One）',mb:9,url:'vendor/fonts/KleeOne-Regular.ttf'}],
- ['yusei',{label:'手書き（Yusei Magic）',mb:3,url:'vendor/fonts/YuseiMagic-Regular.ttf'}],
- ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:5,url:'vendor/fonts/MochiyPopOne-Regular.ttf'}],
- ['rocknroll',{label:'ポップ（RocknRoll One）',mb:3,url:'vendor/fonts/RocknRollOne-Regular.ttf'}],
- ['dot16',{label:'ドット（DotGothic16）',mb:2,url:'vendor/fonts/DotGothic16-Regular.ttf'}]
+ ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:5,url:'fonts/noto-sans/NotoSansCJKjp-Regular.subset.woff'}],
+ ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:5,url:'fonts/noto-sans/NotoSansCJKjp-Bold.subset.woff'}],
+ ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:7,url:'fonts/noto-serif/NotoSerifCJKjp-Regular.subset.woff'}],
+ ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:7,url:'fonts/noto-serif/NotoSerifCJKjp-Bold.subset.woff'}],
+ // Google Fonts公式のTTFをWOFFにしたもの（CORS可・サイズ確認済み 2026-07-28）。増やすときはこの形式で追記
+ ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:4,url:'fonts/gothic-pop/ZenMaruGothic-Regular.woff'}],
+ ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:4,url:'fonts/gothic-pop/ZenMaruGothic-Bold.woff'}],
+ ['shippori',{label:'しっぽり明朝',mb:9,url:'fonts/mincho-handwriting/ShipporiMincho-Regular.woff'}],
+ ['klee',{label:'ペン字（Klee One）',mb:9,url:'fonts/mincho-handwriting/KleeOne-Regular.woff'}],
+ ['yusei',{label:'手書き（Yusei Magic）',mb:3,url:'fonts/mincho-handwriting/YuseiMagic-Regular.woff'}],
+ ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:5,url:'fonts/gothic-pop/MochiyPopOne-Regular.woff'}],
+ ['rocknroll',{label:'ポップ（RocknRoll One）',mb:3,url:'fonts/gothic-pop/RocknRollOne-Regular.woff'}],
+ ['dot16',{label:'ドット（DotGothic16）',mb:2,url:'fonts/gothic-pop/DotGothic16-Regular.woff'}]
 ]);
 let currentFontKey='noto-sans-r',localFontSeq=0;
 const fontSelect=$('fontSelect');
