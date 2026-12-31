@@ -18,13 +18,13 @@
 - 日本語フォント12本（SIL Open Font License 1.1。Noto Sans/Serif CJK JP は日本語の範囲に絞ったもの）
 - 各ライセンス文は `BezierKit/vendor/NOTICES.md` と `BezierKit/vendor/fonts/OFL-*.txt`
 
-## ClassroomKit・CalcKit に同梱したもの
+## CalcKit に同梱したもの
 
-- qrcode-generator（MIT）・SheetJS xlsx（Apache-2.0）
+- SheetJS xlsx（Apache-2.0）
 
 ## その他の外部ライブラリ（同梱なし）
 
-Three.js 0.160.0、Manifold 3.5.1、aws-icons 3.2.0、Google FontsはCDNから
+Three.js 0.160.0、Manifold 3.5.1、Google FontsはCDNから
 実行時に読み込むだけで、このリポジトリには同梱していない。
 PictureKitのrawpy 0.27.0、NumPy 2.5.2、Pillow 12.1.1、lensfunpy 1.18.0も
 利用者がrequirementsから導入する依存であり、リポジトリには同梱していない。
