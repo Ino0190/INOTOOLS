@@ -14,8 +14,9 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.formatting.rule import CellIsRule, DataBarRule, FormulaRule
 
-FMT = {'num': '#,##0', 'int': '#,##0', 'yen': '"¥"#,##0;-"¥"#,##0', 'pct': '0.0%',
+FMT = {'num': '#,##0', 'raw': '0', 'int': '#,##0', 'yen': '"¥"#,##0;-"¥"#,##0', 'pct': '0.0%',
        'dec2': '#,##0.00', 'date': 'yyyy-mm-dd'}
 DATE_RE = re.compile(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$')
 NUM_RE = re.compile(r'^-?[\d,]+(\.\d+)?$')
@@ -191,8 +192,8 @@ def convert(doc, out_path):
                     cell.number_format = pct_format(value)
                 elif fmt in FMT:
                     cell.number_format = FMT[fmt]
-            if c.get('bold'):
-                cell.font = Font(bold=True)
+            if c.get('bold') or c.get('fill') or c.get('color'):
+                cell.font = Font(bold=bool(c.get('bold') or c.get('fill')), color=(c.get('color') or '#000000').lstrip('#'))
             if c.get('align') or c.get('valign') or c.get('wrap'):
                 cell.alignment = Alignment(
                     horizontal=ALIGN_H.get(c.get('align')),
@@ -201,6 +202,8 @@ def convert(doc, out_path):
             if c.get('fill'):
                 color = 'DBE7F3' if c.get('fill') == 'section' else 'EEF3F8'
                 cell.fill = PatternFill(fill_type='solid', fgColor=color)
+            elif re.match(r'^#[0-9A-Fa-f]{6}$', c.get('bg') or ''):
+                cell.fill = PatternFill(fill_type='solid', fgColor=c['bg'][1:])
             if c.get('borderTop'):
                 major = c.get('borderTop') == 'major'
                 cell.border = Border(top=Side(style='medium' if major else 'thin',
@@ -231,6 +234,24 @@ def convert(doc, out_path):
                 for r in range(g['r1'] + 1, g['r2'] + 2):
                     for c in range(g['c1'] + 1, g['c2'] + 2):
                         ws.cell(r, c).alignment = Alignment(horizontal='centerContinuous', vertical='center')
+        rules = [r for r in (s.get('condfmt') or []) if r.get('range')]
+        for r in reversed(rules):      # CalcKit は後の規則が勝つ。Excel は先に足した規則が勝つ
+            g = r['range']
+            ref = '%s%d:%s%d' % (get_column_letter(g['c1'] + 1), g['r1'] + 1, get_column_letter(g['c2'] + 1), g['r2'] + 1)
+            if r.get('kind') == 'databar':
+                ws.conditional_formatting.add(ref, DataBarRule('min', None, 'max', None, color=(r.get('barColor') or '#9cc3ea').lstrip('#')))
+                continue
+            look = {'font': Font(bold=True if r.get('bold') else None, color=r['color'].lstrip('#') if r.get('color') else None)}
+            if r.get('bg'):
+                look['fill'] = PatternFill(bgColor=r['bg'].lstrip('#'), fill_type='solid')
+            top = ref.split(':')[0]
+            if r.get('op') == 'contains':
+                ws.conditional_formatting.add(ref, FormulaRule(formula=['ISNUMBER(SEARCH("%s",%s))' % (str(r.get('text') or '').replace('"', '""'), top)], **look))
+            elif r.get('op') == 'empty':
+                ws.conditional_formatting.add(ref, FormulaRule(formula=['LEN(TRIM(%s))=0' % top], **look))
+            else:
+                op = {'<=': 'lessThanOrEqual', 'between': 'between'}.get(r.get('op'), 'greaterThanOrEqual')
+                ws.conditional_formatting.add(ref, CellIsRule(operator=op, formula=[str(r.get('v1') or 0)] + ([str(r.get('v2') or 0)] if op == 'between' else []), **look))
         z = s.get('freeze')  # 見出しの固定
         if isinstance(z, dict) and (z.get('r') or z.get('c')):
             ws.freeze_panes = '%s%d' % (get_column_letter((z.get('c') or 0) + 1), (z.get('r') or 0) + 1)

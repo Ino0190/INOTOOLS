@@ -13,7 +13,8 @@
   calckit_values(path, sheet?, range?)   … 計算済みの値を返す（Chrome・readonly 埋め込み）
   calckit_goal_seek(path, target, goal?, change?) … 目標の値からの逆算（2027-01-02。Chrome・書き込まない）
   calckit_compare(path, plans, targets?)  … 案ごとの結果を並べる（2027-01-02。Chrome・書き込まない）
-  calckit_compare(path, plans, targets?)  … 案ごとの結果を並べる（2027-01-02。Chrome・書き込まない）
+  calckit_set(path, cells, note?)        … セルだけを直す（前の中身を残すので、人が画面で採用・取り消しを選べる）
+  calckit_audit(path)                    … よくある間違いを探す（Chrome・書き込まない）
   calckit_to_xlsx(path, out?)            … 式ごと .xlsx に（CalcKit/calc_to_xlsx.py）
   calckit_to_pptx(path, sheet?, range?, title?, out?) … SlideKit 形式の PPTX に（buildSlideHtml→html_to_pptx.py）
 """
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import shutil
 import subprocess
 
@@ -60,10 +62,62 @@ def register(mcp):
         doc は {name, sheets, active} の形。壊すと起動時にエラーになるので、書いたあと calckit_read で確かめること。"""
         if "sheets" not in doc:
             raise ValueError("doc に sheets が無い（{name, sheets, active} の形で渡す）")
+        try:
+            old = _files.read_json(path)
+        except FileNotFoundError:
+            old = None
+        doc = _mark_changes(old, doc, "AIが書き直しました")
         res = _files.backup_and_write(path, doc, is_json=True)
         res["name"] = doc.get("name")
         res["sheets"] = _summary(doc)
+        res["changed"] = len((doc.get("review") or {}).get("cells") or {})
         return res
+
+    @mcp.tool()
+    def calckit_set(path: str, cells: dict, sheet: str = "", note: str = "") -> dict:
+        """.calc.json のセルだけを直す。表全体を書き直す calckit_write より、こちらを先に使う（ほかのセルを壊さない）。
+        cells={"B4":1200,"C9":"=SUM(C4:C8)","収支!B30":"5%","D2":null}。null か "" は消す。書式はそのまま残る。
+        前の中身を残すので、人が CalcKit で開くと変えたセルに色が付き、1つずつ採用・取り消しを選べる。note は何をしたかの一言。
+        書く前に控えを取る。返り: changed（確かめ待ちのセル数）・cells（前と後）。"""
+        old = _files.read_json(path)
+        doc = json.loads(json.dumps(old))
+        names = [s.get("name") for s in doc.get("sheets", [])]
+        base = sheet or names[min(doc.get("active") or 0, len(names) - 1)]
+        done = {}
+        for key, val in cells.items():
+            sn, _, addr = key.rpartition("!")
+            sn, addr = (sn.strip("'") or base), addr.replace("$", "").upper()
+            if sn not in names:
+                raise ValueError("シートが無い: " + sn + " / ある: " + ", ".join(names))
+            if not re.match(r"^[A-Z]{1,3}[1-9][0-9]*$", addr):
+                raise ValueError("セルの番地ではない: " + key)
+            sh = doc["sheets"][names.index(sn)]
+            cell = dict(sh.setdefault("cells", {}).get(addr) or {})
+            before = cell.get("v")
+            if val is None or val == "":
+                cell.pop("v", None)
+            else:
+                cell["v"] = _num_str(val)
+            sh["cells"][addr] = cell
+            col = 0
+            for ch in re.match(r"[A-Z]+", addr).group():
+                col = col * 26 + ord(ch) - 64
+            sh["rows"] = max(sh.get("rows") or 0, int(re.search(r"\d+", addr).group()) + 2)
+            sh["cols"] = max(sh.get("cols") or 0, col + 1)
+            done[sn + "!" + addr] = {"before": before, "after": cell.get("v")}
+        doc = _mark_changes(old, doc, note or "AIが直しました")
+        res = _files.backup_and_write(path, doc, is_json=True)
+        res["changed"] = len((doc.get("review") or {}).get("cells") or {})
+        res["cells"] = done
+        return res
+
+    @mcp.tool()
+    def calckit_audit(path: str) -> dict:
+        """表のよくある間違いを探す（ファイルは書き換えない）。エラー・合計から漏れた数字・小計の二重足し・並びの中で1つだけ違う式・
+        数字や日付に見える文字・表記ゆれ・空のセルを見ている式・式に埋もれた数字。
+        返り: {issues:[{kind,cell,label,message,why,suggested?:[{cell,value}]}]}。suggested を直す時は calckit_set に渡す。
+        形の間違いだけを見るので、数字そのものが正しいかは分からない。間違いとは限らないので、直す前に人に確かめる。"""
+        return _call_view(_files.read_json(path), "", "", _AUDIT_BODY)
 
     @mcp.tool()
     def calckit_import_xlsx(xlsx_path: str, out_path: str = "") -> dict:
@@ -111,16 +165,6 @@ def register(mcp):
         返り: {inputs:[{label,range,values,effectOf10pct}]} または {ok,exact,before,result,range,from,to,ratio}／届かない時は {ok:false,reason}。"""
         doc = _files.read_json(path)
         body = _GOAL_BODY.replace("__A__", json.dumps([target, goal, change, {"integer": integer}], ensure_ascii=False))
-        return _call_view(doc, sheet, "", body)
-
-    @mcp.tool()
-    def calckit_compare(path: str, plans: list[dict], targets: list[str] | None = None, sheet: str = "") -> dict:
-        """いくつかの案で数字を変えた時の結果を並べる（ファイルは書き換えない）。
-        plans=[{"name":"値上げ案","set":{"B4":1200}},{"name":"客数増","set":{"B4:M4":"x1.1"}}]。値は数字・"5%"・今の何倍かを表す "x1.1"。式のセルは変えられない。
-        targets=見るセル（['N21','N22']）。省くと、表に登録された「見る数字」。別シートは 'シート名!B4'。
-        返り: {targets:[{target,label,results:[{plan,value,display,diff}]}]}。先頭はいつも「元の案」、diff は元の案との差。"""
-        doc = _files.read_json(path)
-        body = _COMPARE_BODY.replace("__A__", json.dumps([plans, targets or []], ensure_ascii=False))
         return _call_view(doc, sheet, "", body)
 
     @mcp.tool()
@@ -231,14 +275,39 @@ if(A[1]===null||!A[2]) return JSON.stringify({target:A[0],value:window.CalcKit.v
 return JSON.stringify(window.CalcKit.goalSeek(A[0],A[1],A[2],A[3]));
 """
 
-# 案の比較。数字を一時的に差し替えて計算し、元へ戻すだけ
-_COMPARE_BODY = r"""
+_AUDIT_BODY = r"""
 try{ window.CalcKit.loadDocument(doc); }catch(e){ return JSON.stringify({__err:'load:'+String(e&&e.message||e)}); }
-var names=window.CalcKit.sheetNames();
-if(want){ var si=names.indexOf(want); if(si<0) return JSON.stringify({__err:'no-sheet',names:names}); window.CalcKit.switchSheet(si); }
-var A=__A__;
-try{ return JSON.stringify({targets:window.CalcKit.compare(A[0],A[1])}); }catch(e){ return JSON.stringify({__err:String(e&&e.message||e)}); }
+return JSON.stringify({name:window.CalcKit.doc.name,issues:window.CalcKit.audit()});
 """
+
+
+def _mark_changes(old, doc: dict, by: str) -> dict:
+    """前の中身を doc.review に残す。まだ確かめていない変更があれば、いちばん元の中身を保つ。"""
+    if not old or "sheets" not in old:
+        return doc
+    was = {s.get("name"): (s.get("cells") or {}) for s in old["sheets"]}
+    pend = dict(((old.get("review") or {}).get("cells")) or {})
+    cells, added = {}, list((old.get("review") or {}).get("added") or [])
+    val = lambda c: "" if (c or {}).get("v") is None else _num_str(c["v"])
+    for s in doc.get("sheets", []):
+        name, now = s.get("name"), (s.get("cells") or {})
+        if name not in was:
+            added.append(name)
+            continue
+        for a in {**was[name], **now}:
+            key = name + "!" + a
+            before = str(pend[key].get("o") or "") if key in pend else val(was[name].get(a))
+            if before != val(now.get(a)):
+                cells[key] = {"o": before}
+    doc = dict(doc)
+    doc.pop("review", None)
+    if cells or added:
+        doc["review"] = {"by": by, "cells": cells, "added": added}
+    for k in ("plans", "okay"):       # AIが落としても、案と「これでよい」は残す
+        if k in old and k not in doc:
+            doc[k] = old[k]
+    return doc
+
 
 # 案の比較。数字を一時的に差し替えて計算し、元へ戻すだけ
 _COMPARE_BODY = r"""

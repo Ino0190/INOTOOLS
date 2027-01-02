@@ -660,7 +660,7 @@ function fmtNum(n,fmt){
   if(fmt==='int') return n.toLocaleString('ja-JP',{maximumFractionDigits:0});
   if(fmt==='num') return n.toLocaleString('ja-JP',{maximumFractionDigits:2});
   if(fmt==='date') return serialToYMD(n);
-  return sep(n);
+  return sep(num15(n));   // 52800.00000000001 を 52,800.00 と見せない
 }
 function displayOf(a){
   const v=V(a);
@@ -730,7 +730,7 @@ function showMergeDiffs(d){ const f=v=>typeof v==='number'? fmtNum(v,'num') : St
 // ==== グリッド描画 ====
 const $=id=>document.getElementById(id);
 const thead=()=>$('grid-t').tHead, tbody=()=>$('grid-t').tBodies[0];
-const DEFAULT_W=104;
+const DEFAULT_W=112;
 function colWidth(c){ return sheet().colW[c]||DEFAULT_W; }
 function buildGrid(){
   const t=$('grid-t');
@@ -750,7 +750,7 @@ function buildGrid(){
   t.tBodies[0].innerHTML=b;
   refreshCells();
   if(sheet().filter) applyFilterView(); else { fltHidden=0; markFilterCols(); }
-  applyFreeze(); paintSel(); renderTabs(); drawTry();
+  applyFreeze(); paintSel(); renderTabs(); drawTry(); laterCheck();
 }
 function refreshCells(){
   prepBars();                                  // 条件付き書式データバーの範囲内 最小/最大を先に求める
@@ -783,7 +783,7 @@ function refreshCells(){
     if(num) changed.push(num);
   } }
   if(sheet().freeze&&sheet().freeze.r) applyFreeze();
-  paintSpans();
+  paintSpans(); paintMarks();
   applyNumClip(null,changed);                  // C2: 列幅に入らない数は ### にして全体値を title へ（2026-11-15）
   paintSel();
 }
@@ -950,12 +950,12 @@ function updateStatus(){
 }
 
 // ==== 変更・Undo ====
-function snapshot(){ if(doc.plans) syncPlan(); return JSON.stringify({name:doc.name,sheets:doc.sheets,active:doc.active,...(doc.plans?{plans:doc.plans}:{})}); }
+function snapshot(){ if(doc.plans) syncPlan(); return JSON.stringify({name:doc.name,sheets:doc.sheets,active:doc.active,...(doc.plans?{plans:doc.plans}:{}),...(doc.review&&Object.keys(doc.review.cells||{}).length?{review:doc.review}:{}),...(doc.okay?{okay:doc.okay}:{})}); }
 function pushUndo(){ if(READONLY)return false; undoStack.push(snapshot()); if(undoStack.length>80)undoStack.shift(); redoStack=[]; }
 function gridShape(){ const s=sheet(); // 表の骨組み。ここが同じなら、取り消しでも骨組みは作り直さない
   return JSON.stringify([doc.active,s.rows,s.cols,s.colW,s.rowH,s.filter||0,s.freeze||0,doc.sheets.map(x=>x.name)]); }
 function restore(s){ if(READONLY)return false; const was=gridShape(); doc=JSON.parse(s); astCache.clear(); recalc();
-  if(gridShape()===was) refreshCells(); else buildGrid(); markDirty(); drawTry(); }
+  if(gridShape()===was) refreshCells(); else buildGrid(); markDirty(); drawTry(); laterCheck(); }
 function undo(){ if(READONLY||!undoStack.length)return false; redoStack.push(snapshot()); restore(undoStack.pop()); }
 function redo(){ if(READONLY||!redoStack.length)return false; undoStack.push(snapshot()); restore(redoStack.pop()); }
 function markDirty(){ if(READONLY)return false; dirty=true; $('bsave').classList.add('dirty');
@@ -967,7 +967,7 @@ function autosave(){ if(READONLY)return false;
   catch(e){ // 容量（約5MB）超え。黙ると「復旧できる」と思ったまま閉じてしまう
     if(!autosaveFailed) toast('表が大きく、ブラウザ内の自動保存ができません。「保存」でファイルに残してください');
     autosaveFailed=true; setSaveStatus('⚠ 自動保存できません（容量超過）'); return false; } }
-function commit(){ if(READONLY)return false; tidyMerges(); recalc(); refreshCells(); markDirty(); if(tryOpen()){ syncPlan(); updateTry(); } }
+function commit(){ if(READONLY)return false; tidyMerges(); recalc(); refreshCells(); markDirty(); if(tryOpen()){ syncPlan(); updateTry(); } laterCheck(); }
 function ensureSize(r,c){ // 範囲外アクセス時にグリッドを自動拡張
   let grew=false;
   if(r>=sheet().rows){ sheet().rows=r+1; grew=true; }
@@ -1242,7 +1242,7 @@ function loadOpenedText(name,text,handle){
     try{
       const d=JSON.parse(text); if(!d.cells&&!d.sheets)throw 0;
       pushUndo(); doc=normalizeDoc(d); astCache.clear(); recalc(); buildGrid(); setName(doc.name);
-      saveFileHandle=handle||null; autosave(); dirty=false; $('bsave').classList.remove('dirty');
+      saveFileHandle=handle||null; if(changes().length) toggleCheck(true,'chg'); autosave(); dirty=false; $('bsave').classList.remove('dirty');
       setSaveStatus(saveFileHandle?'保存先: '+saveFileHandle.name:'復旧: ブラウザ内');
     }catch(_){ alert('CalcKitのJSONではありません'); }
   }else{
@@ -1352,7 +1352,7 @@ function xlsSheetName(name){
 }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/"/g,'&quot;').replace(/\r/g,'').replace(/\n/g,'&#10;'); }
-const XLSX_FORMATS={...XLS_NUMFMT, int:'#,##0', date:'yyyy-mm-dd', pct:'0.0%', yen:'"¥"#,##0;-"¥"#,##0'};
+const XLSX_FORMATS={...XLS_NUMFMT, raw:'0', int:'#,##0', date:'yyyy-mm-dd', pct:'0.0%', yen:'"¥"#,##0;-"¥"#,##0'};
 const XLSX_ERRORS={'#DIV/0!':0x07,'#VALUE!':0x0f,'#REF!':0x17,'#NAME?':0x1d,'#NUM!':0x24,'#N/A':0x2a};
 
 function xlsxSheetNames(){
@@ -1396,7 +1396,7 @@ function xlsxFormula(raw,names){
 function exportXlsx(split){ // split=結合をほどく
   if(!window.XLSX)throw new Error('同梱のExcelライブラリを読み込めませんでした');
   recalc();
-  const book=XLSX.utils.book_new(), names=xlsxSheetNames();
+  const book=XLSX.utils.book_new(), names=xlsxSheetNames(), zs=doc.sheets.map(()=>({}));
   let textFormulas=0;
   doc.sheets.forEach((sh,si)=>{
     const used=usedRangeOf(sh), fills=exportFills(si,split); (sh.merges||[]).forEach(g=>{ used.r2=Math.max(used.r2,g.r2); used.c2=Math.max(used.c2,g.c2); }); const ws={'!ref':'A1:'+addrOf(used.r2,used.c2)};
@@ -1422,7 +1422,7 @@ function exportXlsx(split){ // split=結合をほどく
         else if(raw.includes('¥'))fmt='yen';
         else if(raw.trimEnd().endsWith('%'))fmt='pct';
       }
-      if(XLSX_FORMATS[fmt])out.z=XLSX_FORMATS[fmt];
+      if(XLSX_FORMATS[fmt]){ out.z=XLSX_FORMATS[fmt]; zs[si][addr]=out.z; }
       ws[addr]=out;
     }
     ws['!cols']=[];
@@ -1435,8 +1435,10 @@ function exportXlsx(split){ // split=結合をほどく
     }
     XLSX.utils.book_append_sheet(book,ws,names[si]);
   });
-  const bytes=XLSX.write(book,{type:'array',bookType:'xlsx',compression:true});
+  let bytes=XLSX.write(book,{type:'array',bookType:'xlsx',compression:true}), plain=false;
+  try{ bytes=styleBook(bytes,zs,split); }catch(e){ plain=true; console.warn(e); }   // 見た目が書けなくても、値と数式は渡す
   download((doc.name||'CalcKit')+'.xlsx',bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  if(plain)toast('太字や塗りを書き込めなかったので、値と数式だけを保存しました');
   if(textFormulas)toast('解釈できない式 '+textFormulas+' 件は文字として保存しました');
 }
 
@@ -2281,9 +2283,9 @@ function usePlan(i){ const p=plansOf(); syncPlan(); p.cur=i; const s=p.list[i].s
 function planName(){ const n=new Set(plansOf().list.map(x=>x.name)); let i=1; while(n.has('案'+i)) i++; return '案'+i; }
 function addPlan(name,copy){ const p=plansOf(); if(p.list.length>=PLAN_MAX) return false; syncPlan(); p.list.push({name:name||planName(),set:copy? {...(p.cur? p.list[p.cur].set : {})} : {}}); usePlan(p.list.length-1); return true; }
 function dropPlan(i){ const p=plansOf(); if(i<1||i>=p.list.length) return; if(p.cur===i) usePlan(0); else syncPlan(); p.list.splice(i,1); if(p.cur>i) p.cur--; }
-function remapPlans(name,axis,pos,delta){ const p=doc.plans; if(!p||!p.list) return; const mv=k=>{ const i=k.lastIndexOf('!'); if(k.slice(0,i)!==name) return k; const q=parseAddr(k.slice(i+1)); if(!q) return null; const t=axis==='r'?q.r:q.c; if(delta<0&&t===pos) return null; if(t>=pos){ if(axis==='r') q.r+=delta; else q.c+=delta; } return name+'!'+addrOf(q.r,q.c); };
-  p.targets=p.targets.map(mv).filter(Boolean); p.list.forEach(x=>{ const o={}; for(const k in x.set){ const n=mv(k); if(n) o[n]=x.set[k]; } x.set=o; }); }
-function renamePlans(old,name){ const p=doc.plans; if(!p||!p.list) return; const mv=k=>k.startsWith(old+'!')? name+k.slice(old.length) : k; p.targets=p.targets.map(mv); p.list.forEach(x=>{ const o={}; for(const k in x.set) o[mv(k)]=x.set[k]; x.set=o; }); }
+function remapPlans(name,axis,pos,delta){ const mv=k=>{ const i=k.lastIndexOf('!'); if(k.slice(0,i)!==name) return k; const q=parseAddr(k.slice(i+1)); if(!q) return null; const t=axis==='r'?q.r:q.c; if(delta<0&&t===pos) return null; if(t>=pos){ if(axis==='r') q.r+=delta; else q.c+=delta; } return name+'!'+addrOf(q.r,q.c); };
+  remapKeys(mv); const p=doc.plans; if(!p||!p.list) return; p.targets=p.targets.map(mv).filter(Boolean); p.list.forEach(x=>{ const o={}; for(const k in x.set){ const n=mv(k); if(n) o[n]=x.set[k]; } x.set=o; }); }
+function renamePlans(old,name){ const mv=k=>k.startsWith(old+'!')? name+k.slice(old.length) : k; remapKeys(mv); const p=doc.plans; if(!p||!p.list) return; p.targets=p.targets.map(mv); p.list.forEach(x=>{ const o={}; for(const k in x.set) o[mv(k)]=x.set[k]; x.set=o; }); }
 function targetInfo(k){ const q=punkey(k); if(!q) return null; const p=parseAddr(q.a), h=headNear(q.si,p.r,p.c), t=labelNear(q.si,p.r,p.c); return {...q,k,fmt:(doc.sheets[q.si].cells[q.a]||{}).fmt,label:(t||q.a)+(h&&h!==t&&p.c>1&&typeof vals[q.si+'!'+addrOf(p.r-1,p.c)]!=='string'&&h.length<12&&!/わかること/.test(h)?'（'+h+'）':'')}; }
 function evalSets(sets,targets){ // それぞれの数字を一時的に入れて計算し、必ず元へ戻す
   const ts=targets.map(targetInfo), keys=[...new Set(sets.flatMap(s=>Object.keys(s)))], old=keys.map(k=>{ const q=punkey(k); return q&&[q,doc.sheets[q.si].cells[q.a]]; });
@@ -2313,7 +2315,7 @@ function setLever(g,x){ // つまみの値を表へ。元の案を動かした�
   const b=p.list[0].set; g.keys.forEach((k,i)=>{ if(!(k in b)) b[k]=getRaw(k); let v=g.many? g.base[i]*x : x; v=Math.abs(v-g.base[i])<1e-12? g.base[i] : g.int? Math.round(num15(v)) : +v.toPrecision(12); putRaw(k,v===g.base[i]? b[k] : rawLike(b[k],v)); });
   syncPlan(); return true; }
 function tryOpen(){ const e=$('tryp'); return !!e&&!e.hidden; }
-function toggleTry(on){ if(READONLY||REVIEW) return; if(editing) endEdit(true); const e=$('tryp'); on=on==null? e.hidden : on; e.hidden=!on; document.body.classList.toggle('ck-try',on); $('ftry').classList.toggle('on',on); if(on) drawTry(); applyFreeze(); }
+function toggleTry(on){ if(READONLY||REVIEW) return; if(editing) endEdit(true); const e=$('tryp'); on=on==null? e.hidden : on; if(on&&chkOpen()) toggleCheck(false); e.hidden=!on; document.body.classList.toggle('ck-try',on); $('ftry').classList.toggle('on',on); if(on) drawTry(); applyFreeze(); }
 function drawPlanTabs(){ const p=plansOf(), el=$('tp-tabs'); if(!el) return; el.innerHTML=p.list.map((x,i)=>`<button data-p="${i}"${i===p.cur?' class="on"':''} title="${i?'もう一度押すと名前を変えられます':'元の数字'}">${escHtml(x.name)}</button>`).join('')+(p.list.length<PLAN_MAX?'<button data-p="new" title="いまの数字を写して、新しい案を作る">＋</button>':'');
   $('tp-del').hidden=p.cur===0; }
 function drawTry(){ if(!tryOpen()) return; const p=plansOf(); syncPlan(); buildLevers(); drawPlanTabs(); const more=tryLevers.length>6, L=tryAll? tryLevers : tryLevers.slice(0,6);
@@ -2353,6 +2355,123 @@ function expandSet(set){ // AI用: {'B4':1200,'B4:M4':'x1.1'} → セルごと�
   const o={}; for(const k in set){ const q=readRef(k); if(!q) throw new Error('セルを読めません: '+k); const m=/^[x×*]\s*([\d.]+)$/i.exec(String(set[k]).trim()); q.cells.forEach(a=>{ const raw=rawIn(q.si,a); if(/^=/.test(raw)) throw new Error('式のセルは変えられません: '+a); if(m){ if(raw!=='') o[pkey(q.si,a)]=rawLike(raw,readNum(raw)*+m[1]); } else o[pkey(q.si,a)]=String(set[k]); }); } return o; }
 function compareSets(plans,targets){ recalc(); const ts=(targets&&targets.length? targets : plansOf().targets).map(t=>{ const q=readRef(t); if(!q) throw new Error('セルを読めません: '+t); return pkey(q.si,q.cells[0]); }), names=['元の案',...plans.map((p,i)=>p.name||'案'+(i+1))], r=evalSets([{},...plans.map(p=>expandSet(p.set||{}))],ts);
   return ts.map((k,j)=>{ const t=targetInfo(k); return {target:k,label:t?t.label:'',results:r.map((q,i)=>({plan:names[i],value:q[j].v&&q[j].v.e? q[j].v.e : q[j].v,display:q[j].d,...(i?{diff:diffText(t,q[j].v,r[0][j].v)}:{})}))}; }); }
+
+// ==== 点検: もらった表・AIが作った表の、よくある間違いを見つける ====
+//   見つけたことは {kind,si,a,msg,fix?:[[番地キー,新しい中身,書式?]…]}。直したセルは「変更」にも残る
+const AU_KIND={err:'エラー',gap:'合計から漏れている数字',twice:'小計を二重に足している',odd:'並びの中で1つだけ違う式',text:'数字に見える文字',date:'日付に見える文字',vary:'表記ゆれ',blank:'空のセルを見ている式',bury:'式に埋もれた数字'};
+const AU_WHY={err:'計算が止まっています',gap:'合計の範囲のすぐ隣に、足されていない数字があります',twice:'範囲の中に別の合計が入っています',odd:'前後と式の形が違うか、式の代わりに数字が入っています',text:'文字なので、合計に入りません',date:'文字なので、並べ替えや期間の集計に入りません',vary:'同じ言葉のつもりでも、別のものとして集計されます',blank:'0として計算されます',bury:'別のセルに出すと、逆算やつまみで動かせます'};
+const PLAIN_NUM=new Set([0,1,2,3,4,7,10,12,24,30,31,52,60,100,365,1000,10000,1e6,1e8]);
+function relForm(raw,r,c){ return mapOutsideQuotes(raw.slice(1),t=>t.replace(REF_RE,(m,d1,col,d2,row)=>'«'+(d2?'R'+row:'r'+(+row-1-r))+(d1?'C'+col:'c'+(colIndex(col)-c))+'»')); }
+function astOf(raw){ try{ return parseFormula(raw.slice(1)); }catch(_){ return null; } }
+function walkAst(nd,fn,up){ if(!nd) return; fn(nd,up); walkAst(nd.a&&nd.a.n?nd.a:null,fn,nd); walkAst(nd.b&&nd.b.n?nd.b:null,fn,nd); (nd.args||[]).forEach(x=>walkAst(x,fn,nd)); }
+const UNIT_RE=/^([-−▲△+]?)\s*¥?\s*((?:[1-9][\d,]*|0)(?:\.\d+)?)\s*(円|個|人|名|件|本|枚|台|回|点|袋|箱|冊|時間|分|日|kg|g|km|m|cm)?$/i;
+function audit(){ recalc(); const out=[], used=formulaRanges(), add=(kind,si,a,msg,fix)=>out.push({kind,si,a,msg,fix:fix||null,key:kind+'|'+pkey(si,a)+'|'+rawIn(si,a)});
+  doc.sheets.forEach((s,si)=>{ const cs=s.cells, P={}, at=(r,c)=>P[r+','+c];
+    for(const a in cs){ const raw=cs[a].v; if(raw==null||raw==='') continue; const p=parseAddr(a); if(!p) continue; P[p.r+','+p.c]={a,...p,raw,f:raw[0]==='=',v:vals[si+'!'+a],rel:raw[0]==='='? relForm(raw,p.r,p.c) : null}; }
+    const buried=new Map(), cols={};
+    for(const k in P){ const x=P[k], {a,r,c,raw,v}=x;
+      if(x.f){ const ast=astOf(raw); let broken=false, blanks=[];
+        if(ast) walkAst(ast,(nd,up)=>{
+          if(nd.n==='ref'){ const t=resolveSheet(nd,si), b=(nd.v||'').replace(/\$/g,''); if(t>=0){ if(isErr(vals[t+'!'+b])) broken=true; if(rawIn(t,b)===''&&!isCovered(doc.sheets[t],b)&&!/\bIF|ISBLANK/.test(raw)) blanks.push((t===si?'':doc.sheets[t].name+'!')+b); } }
+          if(nd.n==='range'){ const t=resolveSheet(nd,si); if(t>=0&&rangeAddrs(nd.a,nd.b).some(b=>isErr(vals[t+'!'+b]))) broken=true; }
+          if((nd.n==='num'||nd.n==='pct')&&up&&up.n==='bin'&&/^[-+*\/]$/.test(up.op)){ const n=nd.n==='pct'? (nd.a.n==='num'?nd.a.v/100:null) : nd.v; if(n!=null&&!PLAIN_NUM.has(n)){ const lit=nd.n==='pct'? nd.a.v+'%' : String(n), q=lit+'|'+x.rel; if(!buried.has(q)) buried.set(q,{lit,cells:[]}); const g=buried.get(q).cells; if(!g.includes(a)) g.push(a); } }
+          if(nd.n==='call'&&/^(SUM|AVERAGE|COUNT|MAX|MIN|SUBTOTAL)$/.test(nd.f)) for(const g of nd.args){ if(g.n!=='range'||resolveSheet(g,si)!==si) continue; const A=parseAddr(g.a),B=parseAddr(g.b), r1=Math.min(A.r,B.r),r2=Math.max(A.r,B.r),c1=Math.min(A.c,B.c),c2=Math.max(A.c,B.c), vert=c1===c2&&c===c1&&r>r2, hor=r1===r2&&r===r1&&c>c2;
+            if(!(vert&&r2>r1)&&!(hor&&c2>c1)) continue; const num=(y,z)=>{ const q=at(y,z); return q&&typeof q.v==='number'&&!(cs[q.a].bold)&&!(q.f&&/\b(SUM|SUBTOTAL)\(/.test(q.raw))? q : null; };
+            let last=null, miss=[]; if(vert) for(let y=r2+1;y<r&&num(y,c);y++){ last=num(y,c); miss.push(last.a); } else for(let z=c2+1;z<c&&num(r,z);z++){ last=num(r,z); miss.push(last.a); }
+            if(last&&miss.length<=5){ const end=g.b, nw=raw.split(g.a+':'+g.b).join(g.a+':'+end.replace(/(\$?)([A-Z]+)(\$?)(\d+)/,(m,x1,_c,x2)=>x1+colName(last.c)+x2+(last.r+1))); add('gap',si,a,`${miss.join('、')} が ${nd.f}(${g.a}:${g.b}) に入っていません`,nw!==raw?[[pkey(si,a),nw]]:null); }
+            if(nd.f==='SUM'){ const subs=rangeAddrs(g.a,g.b).filter(b=>{ const q=cs[b]&&cs[b].v; if(!q||!/^=\s*SUM\(/.test(q)) return false; const m=/^=\s*SUM\((\$?[A-Z]+\$?\d+):(\$?[A-Z]+\$?\d+)\)$/.exec(q); if(!m) return false; const q1=parseAddr(m[1]),q2=parseAddr(m[2]); return q1.r>=r1&&q2.r<=r2&&q1.c>=c1&&q2.c<=c2; }); if(subs.length) add('twice',si,a,`範囲の中の ${subs.join('、')} も合計です`); } } });
+        if(isErr(v)&&!broken) add('err',si,a,`${v.e}　${({'#NAME?':'知らない関数か、書き間違いがあります','#REF!':'消えたセルを見ています','#DIV/0!':'0か空で割っています','#CYCLE!':'自分自身を見ています','#N/A':'探した値が見つかりません','#VALUE!':'文字を計算しようとしています','#NUM!':'計算できない数です'})[v.e]||''}`);
+        if(blanks.length&&!isErr(v)) add('blank',si,a,`${[...new Set(blanks)].join('、')} が空です`); }
+      if(!x.f&&typeof v==='string'){ const t=raw.normalize('NFKC').trim(), m=UNIT_RE.exec(t), near=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].some(([y,z])=>{ const q=at(y,z); return q&&typeof q.v==='number'; }), seen=used.some(u=>u.si===si&&r>=u.r1&&r<=u.r2&&c>=u.c1&&c<=u.c2);
+        if(m&&(near||seen)&&m[3]!=='日'&&m[3]!=='分'){ const n=(m[1]&&m[1]!=='+'?'-':'')+m[2].replace(/,/g,''), near2=[cs[addrOf(Math.max(0,r-1),c)],cs[addrOf(r+1,c)]].map(q=>q&&q.fmt).find(Boolean); add('text',si,a,`「${raw.trim()}」${m[3]&&m[3]!=='円'?'（直すと単位の「'+m[3]+'」は消えます）':''}`,[[pkey(si,a),n,near2||null]]); }
+        else if(readDate(raw)) add('date',si,a,`「${raw}」`,[[pkey(si,a),readDate(raw)]]);
+        else if(raw.length<=30&&!isCovered(s,a)) (cols[c]||(cols[c]=[])).push(x); } }
+    // 並びの中で1つだけ違う
+    const flagged=new Set(); for(const k in P){ const x=P[k]; if(!x.f&&typeof x.v!=='number') continue; if(s.cells[x.a].fmt==='date'||DATE_RE.test(x.raw)) continue;
+      for(const [dy,dx] of [[0,1],[1,0]]){ const p=at(x.r-dy,x.c-dx), n=at(x.r+dy,x.c+dx); if(!p||!n||!p.f||p.rel!==n.rel||x.rel===p.rel) continue; let cnt=0; for(const d of [-1,1]) for(let i=1;;i++){ const q=at(x.r+dy*d*i,x.c+dx*d*i); if(!q||q.rel!==p.rel) break; cnt++; }
+        const u=at(x.r-dx,x.c-dy), w=at(x.r+dx,x.c+dy); if(cnt<3||flagged.has(x.a)||(x.f&&((u&&u.rel===x.rel)||(w&&w.rel===x.rel)))) continue; flagged.add(x.a); const nw='='+shiftRelative(p.raw.slice(1),dy,dx); add('odd',si,x.a,x.f?`ここは ${x.raw}、前後の形だと ${nw}`:`式の並びに数字 ${displayOfIn(si,x.a)} が直接入っています。前後の形だと ${nw}`,[[pkey(si,x.a),nw]]); } }
+    for(const c in cols){ const g={}; cols[c].forEach(x=>{ const k=foldText(x.raw); (g[k]||(g[k]=[])).push(x); }); for(const k in g){ const cnt={}; g[k].forEach(x=>cnt[x.raw]=(cnt[x.raw]||0)+1); const ks=Object.keys(cnt); if(k===''||ks.length<2) continue; const best=ks.sort((p,q)=>cnt[q]-cnt[p]||(p!==p.trim())-(q!==q.trim())||p.length-q.length)[0]; g[k].filter(x=>x.raw!==best).forEach(x=>add('vary',si,x.a,`「${x.raw.replace(/ /g,'␣').replace(/　/g,'□')}」は「${best}」と同じもの？`,[[pkey(si,x.a),best]])); } }
+    buried.forEach(b=>{ b.cells.sort((x,y)=>{ const p=parseAddr(x),q=parseAddr(y); return p.r-q.r||p.c-q.c; }); const p0=parseAddr(b.cells[0]), col=b.cells.length>1&&b.cells.every(x=>parseAddr(x).c===p0.c); b.lb=(col? headNear(si,p0.r,p0.c) : labelNear(si,p0.r,p0.c))||b.cells[0]; const o={kind:'bury',si,a:b.cells[0],msg:`${b.lit}${b.cells.length>1?'（'+b.cells.length+'か所）':''}　${b.lb}`,bury:b,fix:null}; o.key='bury|'+s.name+'|'+b.lit+'|'+b.lb; out.push(o); });
+  });
+  const ok=doc.okay||{}, rank=Object.keys(AU_KIND); return out.filter(x=>!ok[x.key]).sort((x,y)=>rank.indexOf(x.kind)-rank.indexOf(y.kind)||x.si-y.si); }
+function unbury(x){ // 式の中の数字を「前提」の行へ出す
+  const s=doc.sheets[x.si], cs=s.cells, H='前提（式から出した数字）'; let hr=-1, last=0; for(const a in cs){ const p=parseAddr(a); if(cs[a].v==null||cs[a].v==='') continue; last=Math.max(last,p.r); if(p.c===0&&cs[a].v===H) hr=p.r; }
+  const put=[]; let r; if(hr<0){ hr=last+2; put.push([pkey(x.si,'A'+(hr+1)),H]); r=hr+1; } else { r=hr+1; while(rawIn(x.si,'A'+(r+1))!=='') r++; }
+  const ref='$B$'+(r+1), lit=x.bury.lit.replace(/[.]/g,'\\.'), re=new RegExp('(^|[^A-Za-z0-9_$.:])'+lit+'(?![0-9.%A-Za-z:])','g'); put.push([pkey(x.si,'A'+(r+1)),(x.bury.lb||'式')+'の '+x.bury.lit],[pkey(x.si,'B'+(r+1)),x.bury.lit]);
+  x.bury.cells.forEach(a=>{ const raw=rawIn(x.si,a), nw='='+mapOutsideQuotes(raw.slice(1),t=>t.replace(re,(m,h)=>h+ref)); if(nw!==raw) put.push([pkey(x.si,a),nw]); }); s.rows=Math.max(s.rows,r+4); return put; }
+function applyFixes(list){ // 直して、元の中身を「変更」に残す
+  const rv=reviewOf(); pushUndo(); for(const x of list){ for(const [k,raw,fmt] of x.bury? unbury(x) : x.fix||[]){ if(!(k in rv.cells)) rv.cells[k]={o:getRaw(k)}; putRaw(k,raw); if(fmt){ const q=punkey(k); doc.sheets[q.si].cells[q.a].fmt=fmt; } } } const grid=sheet().rows!==tbody().rows.length; commit(); if(grid) buildGrid(); }
+
+// ==== 変更: AIや点検が直したセルを、前の中身と並べて見せる ====
+//   doc.review={by, cells:{'シート!B4':{o:前の中身}}, added:[足したシート名]}。採用＝ここから消す／取り消し＝前の中身へ戻す
+function reviewOf(){ if(!doc.review||!doc.review.cells) doc.review={cells:{}}; return doc.review; }
+function changes(){ const rv=doc.review; if(!rv||!rv.cells) return []; const o=[]; for(const k in rv.cells){ const q=punkey(k); if(!q){ delete rv.cells[k]; continue; } const now=getRaw(k), old=String(rv.cells[k].o??''); if(now===old) continue; o.push({k,...q,old,now}); } return o.sort((x,y)=>{ const p=parseAddr(x.a),q=parseAddr(y.a); return x.si-y.si||p.r-q.r||p.c-q.c; }); }
+function accept(ks){ ks.forEach(k=>delete doc.review.cells[k]); }
+function reject(ks){ ks.forEach(k=>{ putRaw(k,String(doc.review.cells[k].o??'')); delete doc.review.cells[k]; }); }
+function sameNum(x,y){ const f=t=>/^-?[¥]?-?[\d,]*\.?\d+%?$/.test(t)? readNum(t) : NaN; return Math.abs(f(x)-f(y))<1e-12*Math.max(1,Math.abs(f(x))); }   // 「3%」と「0.03」は同じ
+function diffDocs(old,now){ const cells={}, added=[]; now.sheets.forEach(s=>{ const t=old.sheets.find(x=>x.name===s.name); if(!t){ added.push(s.name); return; } for(const a of new Set([...Object.keys(t.cells),...Object.keys(s.cells)])){ const x=String((t.cells[a]||{}).v??''), y=String((s.cells[a]||{}).v??''); if(x!==y&&!sameNum(x,y)) cells[s.name+'!'+a]={o:x}; } }); return {cells,added,by:'前の版との違い'}; }
+function remapKeys(mv){ const rv=doc.review; if(rv&&rv.cells){ const o={}; for(const k in rv.cells){ const n=mv(k); if(n) o[n]=rv.cells[k]; } rv.cells=o; } }
+
+// 右の欄
+let chkTab='find', chkList=[], marked=[], chkTimer=0;
+function chkOpen(){ const e=$('chkp'); return !!e&&!e.hidden; }
+function toggleCheck(on,tab){ if(READONLY||REVIEW) return; if(editing) endEdit(true); const e=$('chkp'); on=on==null? e.hidden : on; if(on&&tryOpen()) toggleTry(false); if(tab) chkTab=tab; e.hidden=!on; document.body.classList.toggle('ck-try',on); $('fchk').classList.toggle('on',on); if(on) drawCheck(); else paintMarks(); applyFreeze(); }
+function badge(){ const n=changes().length, b=$('fchk'); if(b) b.textContent=n? '変更 '+n : '点検'; return n; }
+function cellLabel(si,a){ const p=parseAddr(a), t=labelNear(si,p.r,p.c); let h=''; for(let y=p.r-1;y>=0;y--){ const v=vals[si+'!'+addrOf(y,p.c)]; if(v==null||v==='') break; if(typeof v==='string') h=v.trim(); } return [t,h&&h!==t&&h.length<14?h:''].filter(Boolean).join('・'); }
+function drawCheck(){ const n=badge(); if(!chkOpen()) { paintMarks(); return; } chkList=audit(); const b=$('ck-body'), ch=changes(), top=b.scrollTop; $('ck-tabs').innerHTML=`<button data-t="find"${chkTab==='find'?' class="on"':''}>見つけたこと ${chkList.length}</button><button data-t="chg"${chkTab==='chg'?' class="on"':''}>変更 ${n}</button>`; const where=(si,a)=>(doc.sheets.length>1? doc.sheets[si].name+' ' : '')+a;
+  if(chkTab==='find'){ const ks=Object.keys(AU_KIND).filter(k=>chkList.some(x=>x.kind===k)); b.innerHTML=ks.length? ks.map(k=>{ const l=chkList.map((x,i)=>({x,i})).filter(o=>o.x.kind===k), f=l.some(o=>o.x.fix||o.x.bury);
+      return `<section><h4>${AU_KIND[k]}<span>${l.length}</span>${f&&l.length>1&&k!=='vary'?`<button class="fbtn" data-all="${k}">まとめて直す</button>`:''}</h4><p>${AU_WHY[k]}</p>${l.slice(0,40).map(({x,i})=>`<div class="ck-i" data-i="${i}"><button class="ck-go"><b>${escHtml(where(x.si,x.a))}</b> ${escHtml(x.kind==='bury'?'':cellLabel(x.si,x.a))}<span>${escHtml(x.msg)}</span></button><div>${x.fix?`<button class="fbtn" data-fix="${i}">直す</button>`:x.bury?`<button class="fbtn" data-fix="${i}">前提に出す</button>`:''}<button class="fbtn" data-ok="${i}" title="これは間違いではないので、次から出さない">これでよい</button></div></div>`).join('')}${l.length>40?`<p>ほか${l.length-40}件</p>`:''}</section>`; }).join('') : '<p>気になるところは見つかりませんでした。</p>';
+    b.innerHTML+=`<p style="margin-top:16px">見つけられるのは形の間違いだけです。数字そのものが正しいかは分かりません。${Object.keys(doc.okay||{}).length?'<br><button class="fbtn" id="ck-reset">「これでよい」にした'+Object.keys(doc.okay).length+'件を戻す</button>':''}</p>`; }
+  else{ const add=((doc.review||{}).added||[]).filter(x=>sheetIdx(x)>=0), f=r=>r===''?'（空）':r; b.innerHTML=(ch.length? `<p>${escHtml((doc.review.by||'')+(doc.review.by?'。':''))}色の付いたセルが、変わったところです。</p><div class="ck-all"><button class="m-save fbtn" id="ck-acc">全部採用</button><button class="fbtn" id="ck-rej">全部取り消す</button></div>`:'<p>確かめていない変更はありません。AIや点検が直したセルが、ここに並びます。</p>')
+      +(add.length?`<p>足されたシート: ${escHtml(add.join('、'))}</p>`:'')+ch.slice(0,200).map(x=>`<div class="ck-i" data-k="${escHtml(x.k)}"><button class="ck-go"><b>${escHtml(where(x.si,x.a))}</b> ${escHtml(cellLabel(x.si,x.a))}<span><s>${escHtml(f(x.old))}</s> → ${escHtml(f(x.now))}</span></button><div><button class="fbtn" data-acc="1">採用</button><button class="fbtn" data-rej="1">取り消す</button></div></div>`).join('')+(ch.length>200?`<p>ほか${ch.length-200}件</p>`:'')
+      +`<p style="margin-top:16px"><button class="fbtn" id="ck-file">別の版と比べる…</button><br>前に保存したファイル（.calc.json か .xlsx）を選ぶと、今の表との違いが並びます。</p>`; }
+  b.scrollTop=top; paintMarks(); }
+function paintMarks(){ marked.forEach(td=>{ td.classList.remove('rv','au'); if(td.dataset.rv){ td.title=''; delete td.dataset.rv; } }); marked=[]; const tb=tbody(); if(!tb) return; const put=(a,c,t)=>{ const p=parseAddr(masterOf(sheet(),a)), td=tb.rows[p.r]&&tb.rows[p.r].cells[p.c+1]; if(!td) return; td.classList.add(c); if(t){ td.title=t; td.dataset.rv='1'; } marked.push(td); };
+  for(const x of changes()) if(x.si===doc.active) put(x.a,'rv','前: '+(x.old===''?'（空）':x.old)); if(chkOpen()&&chkTab==='find') for(const x of chkList) if(x.si===doc.active) put(x.a,'au'); }
+function laterCheck(){ clearTimeout(chkTimer); chkTimer=setTimeout(()=>{ badge(); if(chkOpen()) drawCheck(); },250); }
+function goCell(si,a){ if(si!==doc.active) switchSheet(si); const p=parseAddr(masterOf(sheet(),a)); cur={r:p.r,c:p.c}; selA=null; paintSel(); scrollToCur(); }
+function wireCheck(){ if(!$('chkp')) return; $('fchk').onclick=()=>toggleCheck(null,changes().length&&!chkOpen()?'chg':undefined); $('ck-close').onclick=()=>toggleCheck(false); $('ck-tabs').onclick=e=>{ const b=e.target.closest('[data-t]'); if(b){ chkTab=b.dataset.t; drawCheck(); } };
+  $('ck-body').onclick=e=>{ const t=e.target, it=t.closest('.ck-i'), d=t.dataset;
+    if(d.fix){ const x=chkList[+d.fix]; applyFixes([x]); goCell(x.si,x.a); toast('直しました。前の中身は「変更」で見られます'); } else if(d.all){ const l=chkList.filter(x=>x.kind===d.all&&(x.fix||x.bury)); applyFixes(l); toast(l.length+'件を直しました。前の中身は「変更」で見られます'); }
+    else if(d.ok){ pushUndo(); (doc.okay||(doc.okay={}))[chkList[+d.ok].key]=1; markDirty(); } else if(t.id==='ck-reset'){ pushUndo(); delete doc.okay; markDirty(); }
+    else if(d.acc||d.rej){ pushUndo(); (d.acc? accept : reject)([it.dataset.k]); commit(); } else if(t.id==='ck-acc'||t.id==='ck-rej'){ const ks=changes().map(x=>x.k); pushUndo(); (t.id==='ck-acc'? accept : reject)(ks); if(t.id==='ck-acc') delete doc.review; commit(); toast(ks.length+'件を'+(t.id==='ck-acc'?'採用しました':'取り消しました')+'（⌘Zで戻せます）'); }
+    else if(t.id==='ck-file'){ compareFile(); return; } else if(t.closest('.ck-go')){ if(it.dataset.k){ const q=punkey(it.dataset.k); goCell(q.si,q.a); } else { const x=chkList[+it.dataset.i]; goCell(x.si,x.a); } return; } else return; drawCheck(); }; }
+function compareFile(){ const i=document.createElement('input'); i.type='file'; i.accept='.json,.xlsx,.xlsm'; i.onchange=async()=>{ const f=i.files[0]; if(!f) return; const buf=await f.arrayBuffer(); let old=null;
+    if(/\.json$/i.test(f.name)){ try{ old=normalizeDoc(JSON.parse(decodeText(buf))); }catch(_){ } } else { const keep=doc, u=undoStack.slice(), d=dirty, h=saveFileHandle, li=lastImport; if(importXlsxArrayBuffer(f.name,buf,true)) old=doc; closeModal(); doc=keep; undoStack=u; dirty=d; saveFileHandle=h; lastImport=li; astCache.clear(); recalc(); buildGrid(); setName(doc.name); setSaveStatus('復旧: ブラウザ内'); }
+    if(!old||!old.sheets){ alert('CalcKitかExcelのファイルを選んでください'); return; } pushUndo(); doc.review=diffDocs(old,doc); doc.review.by='「'+f.name+'」との違い'; markDirty(); chkTab='chg'; drawCheck(); const n=changes().length; toast(n? n+'か所が違います' : '中身は同じです'); }; i.click(); }
+
+// ==== .xlsx に見た目を書き込む（同梱のライブラリは値と数式だけなので、できたファイルの中へ足す） ====
+//   太字・文字色・塗り・揃え・折り返し・上の罫線・条件付き書式・入力候補・見出しの固定
+function styleBook(bytes,zs,split){
+  const Z=XLSX.CFB, zip=Z.read(new Uint8Array(bytes),{type:'array'}), NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main', dec=new TextDecoder(), enc=new TextEncoder(), rgb=h=>'FF'+h.slice(1).toUpperCase();
+  const pool=first=>{ const m=new Map(first.map((x,i)=>[x,i])); return {id(x){ if(!m.has(x)) m.set(x,m.size); return m.get(x); },get list(){ return [...m.keys()]; }}; };
+  const font=(b,c)=>`<font>${b?'<b/>':''}<sz val="11"/>${c?`<color rgb="${rgb(c)}"/>`:'<color theme="1"/>'}<name val="游ゴシック"/><family val="2"/><charset val="128"/></font>`, none='<border><left/><right/><top/><bottom/><diagonal/></border>';
+  const fonts=pool([font()]), fills=pool(['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>']), borders=pool([none]), nums=pool([]), xfs=pool(['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>']), dxfs=pool([]);
+  const xf=(c,z,o)=>{ const bg=c.bg||(c.fill&&XLS_FILL[c.fill])||'', f=fonts.id(font(c.bold||c.fill,(o&&o.gray)||c.color||'')), l=bg&&/^#[0-9a-f]{6}$/i.test(bg)? fills.id(`<fill><patternFill patternType="solid"><fgColor rgb="${rgb(bg)}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
+    const b=c.borderTop? borders.id(`<border><left/><right/><top style="${c.borderTop==='major'?'medium':'thin'}"><color rgb="${c.borderTop==='major'?'FF21537F':'FF718096'}"/></top><bottom/><diagonal/></border>`) : 0, h=(o&&o.h)||{l:'left',c:'center',r:'right'}[c.align], v={t:'top',m:'center',b:'bottom'}[c.valign]||'center', n=z? 164+nums.id(z) : 0;
+    return xfs.id(`<xf numFmtId="${n}" fontId="${f}" fillId="${l}" borderId="${b}" xfId="0"${n?' applyNumberFormat="1"':''} applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment${h?` horizontal="${h}"`:''} vertical="${v}"${c.wrap?' wrapText="1"':''}/></xf>`); };
+  doc.sheets.forEach((s,si)=>{ const ent=Z.find(zip,'/xl/worksheets/sheet'+(si+1)+'.xml'); if(!ent) return; const d=new DOMParser().parseFromString(dec.decode(new Uint8Array(ent.content)),'application/xml'), root=d.documentElement, data=root.getElementsByTagNameNS(NS,'sheetData')[0], el=(n,at)=>{ const e=d.createElementNS(NS,n); for(const k in at||{}) if(at[k]!=null) e.setAttribute(k,at[k]); return e; };
+    const rows=new Map(), cells=new Map(); for(const r of data.getElementsByTagNameNS(NS,'row')) rows.set(+r.getAttribute('r'),r); for(const c of data.getElementsByTagNameNS(NS,'c')) cells.set(c.getAttribute('r'),c);
+    const rowOf=n=>{ if(rows.has(n)) return rows.get(n); const r=el('row',{r:n}); let nx=null; for(const k of [...rows.keys()].sort((a,b)=>a-b)) if(k>n){ nx=rows.get(k); break; } data.insertBefore(r,nx); rows.set(n,r); return r; };
+    const cellOf=a=>{ if(cells.has(a)) return cells.get(a); const p=parseAddr(a), r=rowOf(p.r+1), c=el('c',{r:a}); let nx=null; for(const q of r.children) if(parseAddr(q.getAttribute('r')).c>p.c){ nx=q; break; } r.insertBefore(c,nx); cells.set(a,c); return c; };
+    const fill=exportFills(si,split), look=new Map(); for(const a in s.cells){ if(parseAddr(a)) look.set(a,[s.cells[a],null]); } fill.forEach((m,a)=>look.set(a,[{...s.cells[m],...(s.cells[a]&&s.cells[a].bg?{bg:s.cells[a].bg}:{})},split?{gray:'#8795A8'}:null]));
+    for(const g of s.merges||[]){ const m=s.cells[addrOf(g.r1,g.c1)]||{}; for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++){ const a=addrOf(r,c); if(split&&g.r1===g.r2&&m.align==='c') look.set(a,[{...m,...(c>g.c1?{wrap:0}:{})},{h:'centerContinuous'}]); else if(!look.has(a)) look.set(a,[{bg:m.bg,fill:m.fill,borderTop:r===g.r1?m.borderTop:null},null]); } }
+    cells.forEach((c,a)=>{ if(!look.has(a)) c.removeAttribute('s'); }); look.forEach(([c,o],a)=>{ const z=zs[si][a]; if(!cells.has(a)&&!(c.bg||c.fill||c.borderTop)) return; const id=xf(c,z,o); if(id) cellOf(a).setAttribute('s',id); else if(cells.has(a)) cells.get(a).removeAttribute('s'); });
+    for(const c of cells.values()) if(!c.hasAttribute('s')) c.setAttribute('s',0);
+    const f=s.freeze; if(f&&(f.r||f.c)){ const v=root.getElementsByTagNameNS(NS,'sheetView')[0]; v.textContent=''; const pane=f.r&&f.c?'bottomRight':f.r?'bottomLeft':'topRight'; v.appendChild(el('pane',{xSplit:f.c||null,ySplit:f.r||null,topLeftCell:addrOf(f.r||0,f.c||0),activePane:pane,state:'frozen'})); v.appendChild(el('selection',{pane})); }
+    const after=[...root.children].filter(x=>['ignoredErrors','pageMargins','legacyDrawing','hyperlinks','printOptions','pageSetup','drawing'].includes(x.localName))[0]||null; const esc1=t=>'"'+String(t).replace(/"/g,'""')+'"';
+    const R=s.condfmt||[]; R.forEach((r,i)=>{ const g=r.range; if(!g) return; const tl=addrOf(g.r1,g.c1), w=el('conditionalFormatting',{sqref:tl+':'+addrOf(g.r2,g.c2)}), pr=R.length-i;
+      if(r.kind==='databar'){ const u=el('cfRule',{type:'dataBar',priority:pr}), b=el('dataBar'); b.append(el('cfvo',{type:'min'}),el('cfvo',{type:'max'}),el('color',{rgb:rgb(r.barColor||'#9cc3ea')})); u.append(b); w.append(u); }
+      else{ const dx=dxfs.id(`<dxf>${r.color||r.bold?`<font>${r.bold?'<b/>':''}${r.color?`<color rgb="${rgb(r.color)}"/>`:''}</font>`:''}${r.bg?`<fill><patternFill patternType="solid"><fgColor rgb="${rgb(r.bg)}"/><bgColor rgb="${rgb(r.bg)}"/></patternFill></fill>`:''}</dxf>`), fm=(t,x)=>{ const u=el('cfRule',t); x.forEach(y=>{ const e=el('formula'); e.textContent=y; u.append(e); }); w.append(u); }, b={dxfId:dx,priority:pr};
+        if(r.op==='between') fm({type:'cellIs',...b,operator:'between'},[r.v1,r.v2]); else if(r.op==='contains') fm({type:'containsText',...b,operator:'containsText',text:r.text||''},[`NOT(ISERROR(SEARCH(${esc1(r.text||'')},${tl})))`]); else if(r.op==='empty') fm({type:'containsBlanks',...b},[`LEN(TRIM(${tl}))=0`]); else fm({type:'cellIs',...b,operator:r.op==='<='?'lessThanOrEqual':'greaterThanOrEqual'},[r.v1??0]); }
+      root.insertBefore(w,after); });
+    const ov=new Map(); for(const a in s.cells){ const o=s.cells[a].opts; if(o&&o.length){ const k='"'+o.join(',')+'"'; if(k.length<=257&&!o.some(x=>/[,"]/.test(x))){ if(!ov.has(k)) ov.set(k,[]); ov.get(k).push(parseAddr(a)); } } }
+    if(ov.size){ const w=el('dataValidations',{count:ov.size}); ov.forEach((ps,k)=>{ ps.sort((a,b)=>a.c-b.c||a.r-b.r); const q=[]; for(const p of ps){ const l=q[q.length-1]; if(l&&l.c===p.c&&l.r2===p.r-1) l.r2=p.r; else q.push({c:p.c,r1:p.r,r2:p.r}); } const v=el('dataValidation',{type:'list',allowBlank:1,showErrorMessage:0,sqref:q.map(x=>addrOf(x.r1,x.c)+(x.r2>x.r1?':'+addrOf(x.r2,x.c):'')).join(' ')}), e=el('formula1'); e.textContent=k; v.append(e); w.append(v); }); root.insertBefore(w,after); }
+    ent.content=enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(root)); ent.size=ent.content.length; });
+  const wrap=(t,l,x)=>`<${t} count="${l.length}"${x||''}>${l.join('')}</${t}>`, st=Z.find(zip,'/xl/styles.xml');
+  st.content=enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="'+NS+'">'+(nums.list.length? wrap('numFmts',nums.list.map((z,i)=>`<numFmt numFmtId="${164+i}" formatCode="${xmlEsc(z)}"/>`)):'')+wrap('fonts',fonts.list)+wrap('fills',fills.list)+wrap('borders',borders.list)+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+wrap('cellXfs',xfs.list)+'<cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles>'+wrap('dxfs',dxfs.list)+'<tableStyles count="0" defaultTableStyle="TableStyleMedium9" defaultPivotStyle="PivotStyleMedium4"/></styleSheet>'); st.size=st.content.length;
+  return new Uint8Array(Z.write(zip,{fileType:'zip',type:'array',compression:true}));
+}
 
 // ==== グラフ: 見た目は SlideKit と同じ部品で描く。スライドにすると PowerPoint のグラフになる ====
 const TOTAL_RE=/(合計|小計|総計|^計$|^total$)/i;
@@ -2931,7 +3050,7 @@ function wireEvents(){
   $('fgoal').onclick=()=>showGoalModal();
   $('ffrz').onclick=toggleFreeze;
   $('fmerge').onclick=toggleMerge;
-  wireTry();
+  wireTry(); wireCheck();
   $('fkakei').onclick=showKakeiModal;
   $('fchart').onclick=showChartModal;
   $('frowa').onclick=()=>{ pushUndo(); sheet().rows+=10; buildGrid(); markDirty(); };
@@ -3279,7 +3398,11 @@ async function unzipEntries(buf,want){
   await Promise.all(pend);
   return out;
 }
-function colorAttrHex(el){ return el&&el.getAttribute? rgbHex(el.getAttribute('rgb')) : null; }
+let themeColors=[];
+function readTheme(xml){ const d=new DOMParser().parseFromString(xml,'application/xml'), o={}; for(const k of ['dk1','lt1','dk2','lt2','accent1','accent2','accent3','accent4','accent5','accent6']){ const e=d.getElementsByTagNameNS('*',k)[0], c=e&&e.firstElementChild; o[k]=c? rgbHex(c.getAttribute('lastClr')||c.getAttribute('val')) : null; }
+  return [o.lt1,o.dk1,o.lt2,o.dk2,o.accent1,o.accent2,o.accent3,o.accent4,o.accent5,o.accent6]; }
+function colorAttrHex(el){ if(!el||!el.getAttribute) return null; const d=rgbHex(el.getAttribute('rgb')); if(d) return d; const t=el.getAttribute('theme'); if(t==null||!themeColors[+t]) return null;   // Excelの色はテーマ番号＋濃淡で入っていることが多い
+  const k=+(el.getAttribute('tint')||0), h=themeColors[+t]; return '#'+[1,3,5].map(i=>{ const v=parseInt(h.slice(i,i+2),16); return Math.round(k<0? v*(1+k) : v+(255-v)*k).toString(16).padStart(2,'0'); }).join('').toUpperCase(); }
 function parseStylesXml(xml){
   const d=new DOMParser().parseFromString(xml,'application/xml');
   const first=t=>d.getElementsByTagName(t)[0];
@@ -3301,7 +3424,7 @@ function parseStylesXml(xml){
   if(cx) for(const x of cx.getElementsByTagName('xf')){
     const al=x.getElementsByTagName('alignment')[0];
     xfs.push({numFmtId:x.getAttribute('numFmtId'),fontId:+x.getAttribute('fontId')||0,
-      fillId:+x.getAttribute('fillId')||0,align:al?al.getAttribute('horizontal'):null});
+      fillId:+x.getAttribute('fillId')||0,align:al?al.getAttribute('horizontal'):null,wrap:!!al&&/^(1|true)$/.test(al.getAttribute('wrapText')||'')});
   }
   return {numFmts,fonts,fills,xfs};
 }
@@ -3329,22 +3452,26 @@ function applyStylesToSheet(sh,xml,styles){
     const ref=c.getAttribute('r'); if(!ref) continue;
     const sIdx=c.getAttribute('s'); if(sIdx==null) continue;
     const xf=styles.xfs[+sIdx]; if(!xf) continue;
-    const cl=sh.cells[ref]; if(!cl) continue;        // 値のあるセルだけに足す
+    let cl=sh.cells[ref]; if(!cl){ const fx=styles.fills[xf.fillId]; if(!fx||!fx.color||fx.color==='#FFFFFF'||!parseAddr(ref)||parseAddr(ref).r>=sh.rows||parseAddr(ref).c>=sh.cols) continue; cl=sh.cells[ref]={}; }   // 空のセルは塗りだけ
     const font=styles.fonts[xf.fontId];
-    if(font){ if(font.bold&&!cl.bold){ cl.bold=1; n++; } if(font.color&&!cl.color){ cl.color=font.color; n++; } }
+    if(font){ if(font.bold&&!cl.bold){ cl.bold=1; n++; } if(font.color&&font.color!=='#000000'&&!cl.color){ cl.color=font.color; n++; } }
     const fill=styles.fills[xf.fillId];
     if(fill&&fill.color&&!cl.bg){ cl.bg=fill.color; n++; }
+    if(xf.wrap&&!cl.wrap){ cl.wrap=1; n++; }
     if(xf.align){ const m={left:'l',center:'c',right:'r'}[xf.align]; if(m&&!cl.align){ cl.align=m; n++; } }
   }
+  const pane=d.getElementsByTagNameNS('*','pane')[0]; if(pane&&/^frozen/.test(pane.getAttribute('state')||'')&&!sh.freeze){ sh.freeze={r:+pane.getAttribute('ySplit')||0,c:+pane.getAttribute('xSplit')||0}; n++; }
+  for(const v of d.getElementsByTagNameNS('*','dataValidation')){ const f=v.getElementsByTagNameNS('*','formula1')[0], m=f&&/^"(.*)"$/.exec(f.textContent); if(v.getAttribute('type')!=='list'||!m) continue; const opts=m[1].split(',').map(x=>x.trim()).filter(Boolean); let k=0; for(const q of (v.getAttribute('sqref')||'').split(/\s+/)){ const [a,b]=q.split(':'); if(!parseAddr(a)) continue; for(const x of rangeAddrs(a,b&&parseAddr(b)?b:a)){ if(++k>2000||parseAddr(x).r>=sh.rows) break; (sh.cells[x]||(sh.cells[x]={})).opts=opts; n++; } } }
   return n;
 }
 async function enrichXlsxStyles(buf){
   try{
     if(typeof DecompressionStream==='undefined') return;
-    const files=await unzipEntries(buf,n=>n==='xl/styles.xml'||n==='xl/workbook.xml'
+    const files=await unzipEntries(buf,n=>n==='xl/styles.xml'||/^xl\/theme\/theme\d*\.xml$/.test(n)||n==='xl/workbook.xml'
       ||n==='xl/_rels/workbook.xml.rels'||/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
     if(!files['xl/styles.xml']) return;
     const dec=new TextDecoder('utf-8');
+    const th=Object.keys(files).find(k=>/theme/.test(k)); themeColors=th? readTheme(dec.decode(files[th])) : [];
     const styles=parseStylesXml(dec.decode(files['xl/styles.xml']));
     const order=sheetFileOrder(files['xl/workbook.xml']&&dec.decode(files['xl/workbook.xml']),
       files['xl/_rels/workbook.xml.rels']&&dec.decode(files['xl/_rels/workbook.xml.rels']),files);
@@ -3354,7 +3481,7 @@ async function enrichXlsxStyles(buf){
       changed+=applyStylesToSheet(doc.sheets[si],dec.decode(x),styles);
     }
     if(lastImport) lastImport.styled=changed;
-    if(changed){ recalc(); refreshCells(); }
+    if(changed){ recalc(); buildGrid(); }
   }catch(e){ /* 見た目は任意。失敗しても値は入っている */ }
 }
 
@@ -3407,6 +3534,12 @@ window.CalcKit={
   inputsOf(target){ return goalInputs(target).map(publicLever); },
   goalSeek,
   compare:compareSets,
+  audit(){ return audit().map(x=>({kind:AU_KIND[x.kind],cell:pkey(x.si,x.a),label:cellLabel(x.si,x.a),message:x.msg,why:AU_WHY[x.kind],...(x.fix?{suggested:x.fix.map(f=>({cell:f[0],value:f[1]}))}:{})})); },
+  fixAll(kind){ const l=audit().filter(x=>(!kind||x.kind===kind)&&x.fix); applyFixes(l); return l.length; },
+  unbury(i){ const l=audit().filter(x=>x.bury); if(!l[i||0]) return false; applyFixes([l[i||0]]); return true; },
+  changes(){ return changes().map(x=>({cell:x.k,old:x.old,now:x.now})); },
+  accept(ks){ pushUndo(); accept(ks||changes().map(x=>x.k)); commit(); },reject(ks){ pushUndo(); reject(ks||changes().map(x=>x.k)); commit(); },
+  check:toggleCheck,
   plans:{open:toggleTry,get data(){ return plansOf(); },add(name,set){ const o=expandSet(set||{}); pushUndo(); if(!addPlan(name)) return false; const b=doc.plans.list[0].set; for(const k in o){ if(!(k in b)) b[k]=getRaw(k); putRaw(k,o[k]); } commit(); drawTry(); return true; },use(i){ pushUndo(); usePlan(i); commit(); drawTry(); },drop(i){ pushUndo(); dropPlan(i); commit(); drawTry(); },compare:comparePlans},
   get functions(){ return [...CK_FUNCS].sort(); },
   loadTemplate,usedRange,
@@ -3480,7 +3613,7 @@ function init(){
   recalc(); buildGrid(); setName(doc.name);
   READONLY?wireReadonlyEvents():wireEvents();
   wireFilter();
-  paintSel(); applyReadonlyUi(); applyReviewUi(); initSlideKitReturn(); initExternalBridge();
+  paintSel(); if(!READONLY&&!REVIEW&&restoredDocument&&changes().length) toggleCheck(true,'chg'); applyReadonlyUi(); applyReviewUi(); initSlideKitReturn(); initExternalBridge();
 }
 init();
 })();

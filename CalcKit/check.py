@@ -916,6 +916,15 @@ def excel_compat():
                       "var g=function(){return [K.val('F1'),K.val('F2'),K.val('F3')]},a=g();K.select('A1','D4');K.sort(1,false);var s=[K.val('A1'),K.val('A3'),K.val('A4')];K.undo();K.deleteRow(0);var d=[K.getRaw('A1'),K.merges.length];K.undo();return {a:a,s:s,d:d,back:g()};})()")
         assert mg == {"a": [600, 1000, 50], "s": ["営業", "営業", "開発"], "d": ["営業", 2], "back": [600, 1000, 50]}, f"結合: {mg}"
         print("OK 結合 SUMIFは全部の行・合計は二重にならない・並べ替えで各行に値・左上の行を消しても値が残る")
+        # 点検: 仕込んだ間違いを全部見つける・見本では騒がない・直すと消え、取り消すと元へ戻る
+        au = ev(sock, "(function(){var K=window.CalcKit,q=['pl','subsc','kakei'].map(function(t){K.loadTemplate(t);return K.audit().length});"
+                      "var c={A1:{v:'品'},B1:{v:'単価'},C1:{v:'数'},D1:{v:'金額'},E1:{v:'区分'},F1:{v:'日'},D8:{v:'=SUM(D2:D6)'},D9:{v:'=SAM(1)'}};for(var r=2;r<8;r++){c['A'+r]={v:'x'+r};c['B'+r]={v:'100'};c['C'+r]={v:'3'};c['D'+r]={v:'=B'+r+'*C'+r};c['E'+r]={v:'備品'};c['F'+r]={v:'2026-04-0'+r};}"
+                      "c.B3.v='1,000円';c.D4.v='300';c.E5.v='備品 ';c.F6.v='2026年4月6日';K.loadDocument({name:'t',active:0,sheets:[{name:'S',rows:20,cols:8,cells:c}]});"
+                      "var k=K.audit().map(function(x){return x.kind+x.cell}).sort(),b=JSON.stringify(Object.keys(c).map(K.getRaw)),n=K.fixAll(),v=K.val('D8'),l=K.audit().length,ch=K.changes().length;K.reject();"
+                      "return {q:q,k:k,n:n,v:v,l:l,ch:ch,back:b===JSON.stringify(Object.keys(c).map(K.getRaw))};})()")
+        assert au["q"] == [0, 0, 0] and au["k"] == sorted(["エラーS!D9", "合計から漏れている数字S!D8", "並びの中で1つだけ違う式S!D4", "数字に見える文字S!B3", "表記ゆれS!E5", "日付に見える文字S!F6"]), f"点検: {au}"
+        assert au["n"] == 5 and au["v"] == 4500 and au["l"] == 1 and au["ch"] == 5 and au["back"], f"点検で直す: {au}"
+        print("OK 点検 仕込んだ6件を全部見つけ、見本3つでは0件・直して取り消すと元どおり")
         # xlsx取り込み: 計算できる関数は式のまま残る。残せない式の数は表示に出る
         im = ev(sock, "(function(){var K=window.CalcKit,X=window.XLSX,wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([[3],[4]]);"
                       "[['B1','IFERROR(A1/A2,0)',0.75],['B2','INDEX(A1:A2,2)',4],['B3','SUMIFS(A1:A2,A1:A2,\">3\")',4],['B4','XIRR(A1:A2,A1:A2)',9]]"

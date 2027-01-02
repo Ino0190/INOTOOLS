@@ -157,13 +157,13 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 #fnh .sig div{color:var(--muted);font-size:13px}
 /* 試す（つまみと案） */
 .hbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-#tryp{position:fixed;z-index:90;right:0;top:90px;bottom:36px;width:340px;background:#fff;border-left:1px solid var(--border);overflow:auto;padding:12px 14px 20px}
-#tryp[hidden]{display:none}
+#tryp,#chkp{position:fixed;z-index:90;right:0;top:90px;bottom:36px;width:340px;background:#fff;border-left:1px solid var(--border);overflow:auto;padding:12px 14px 20px}
+#tryp[hidden],#chkp[hidden]{display:none}
 .ck-try #grid-wrap{right:340px}
 .tp-h{display:flex;align-items:center;gap:6px;font-size:16px}.tp-h b{flex:1;color:var(--accent)}
-#tp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-#tp-tabs button{border:1px solid var(--border);background:#f1f5f9;color:var(--muted);border-radius:6px;padding:5px 10px;font:inherit;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tp-tabs button.on{background:#fff;border-color:var(--accent);color:var(--accent);font-weight:700}
+#tp-tabs,#ck-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#tp-tabs button,#ck-tabs button{border:1px solid var(--border);background:#f1f5f9;color:var(--muted);border-radius:6px;padding:5px 10px;font:inherit;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tp-tabs button.on,#ck-tabs button.on{background:#fff;border-color:var(--accent);color:var(--accent);font-weight:700}
 .tp-s{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:14px;padding-bottom:4px;border-bottom:1px solid var(--border)}
 .tp-s .fbtn{font-size:12px;padding:2px 8px}
 .tp-r{display:grid;grid-template-columns:1fr auto 20px;gap:0 8px;padding:7px 0;border-bottom:1px solid #eef2f6;font-size:14px;align-items:baseline}
@@ -176,6 +176,17 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .tp-l.chg output{color:var(--accent);font-weight:700}
 .tp-l input{width:100%;height:28px;accent-color:var(--accent);cursor:pointer}
 #tryp .note{font-size:13px;color:var(--muted);padding:8px 0}
+#chkp p{font-size:13px;color:var(--muted);line-height:1.6;margin:4px 0}
+#chkp h4{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:16px}#chkp h4 span{color:var(--accent)}#chkp h4 .fbtn{margin-left:auto;font-size:12px;padding:2px 8px;font-weight:400}
+.ck-i{border-top:1px solid #eef2f6;padding:8px 0}
+.ck-i>div{display:flex;gap:6px;margin-top:5px}.ck-i .fbtn{font-size:12px;padding:3px 9px}
+.ck-go{display:block;width:100%;text-align:left;border:none;background:none;font:inherit;font-size:14px;color:var(--text);cursor:pointer;padding:0}
+.ck-go:hover b{text-decoration:underline}
+.ck-go span{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}.ck-go s{color:#b91c1c}
+.ck-all{display:flex;gap:6px;margin:8px 0}.ck-all .m-save{color:#fff;background:var(--accent)}
+#grid-t td.rv{box-shadow:inset 0 0 0 2px #e0a100,inset 0 0 0 99px rgba(255,214,90,.28)}
+#grid-t td.au{box-shadow:inset 0 0 0 2px #dd6b20}
+#grid-t td.rv.au{box-shadow:inset 0 0 0 2px #dd6b20,inset 0 0 0 99px rgba(255,214,90,.28)}
 .cmp{border-collapse:collapse;width:100%;font-size:14px}
 .cmp th,.cmp td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cmp tbody th{text-align:left;font-weight:400}
@@ -183,7 +194,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .cmp small{display:block;color:var(--accent);font-size:12px}
 .cmp .same{color:#94a3b8}
 .cmp tr.sec th{color:var(--muted);font-size:13px;padding-top:16px}
-@media(max-width:760px){#tryp{left:0;top:auto;width:auto;height:54vh;border-left:none;border-top:1px solid var(--border);box-shadow:0 -6px 20px rgba(0,0,0,.1)}.ck-try #grid-wrap{right:0;bottom:calc(36px + 54vh)}}
+@media(max-width:760px){#tryp,#chkp{left:0;top:auto;width:auto;height:54vh;border-left:none;border-top:1px solid var(--border);box-shadow:0 -6px 20px rgba(0,0,0,.1)}.ck-try #grid-wrap{right:0;bottom:calc(36px + 54vh)}}
 /* 逆算・グラフ */
 .modal .gs-row{display:flex;gap:10px;align-items:end}
 .modal .gs-row>div{flex:1;min-width:0}
@@ -239,6 +250,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
     <option value="kakei">家計簿</option>
   </select>
   <button class="hbtn" id="ftry" title="つまみで数字を動かして結果を見る。案として残して比べられる">試す</button>
+  <button class="hbtn" id="fchk" title="よくある間違いを見つける。AIや点検が変えたセルも、前の中身と並べて確かめられる">点検</button>
   <button class="hbtn" id="fgoal" title="目標の値から、客数や単価などをいくつにすればよいかを求める">逆算</button>
   <button class="hbtn" id="fchart" title="選んだ範囲をグラフにする。スライドや画像に書き出せる">グラフ</button>
   <button class="hbtn" id="fkakei" title="カードや銀行のCSVを、費目を付けて明細に足す" hidden>明細を取り込む</button>
@@ -316,6 +328,10 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
   <button class="fp-b" id="fp-off">フィルタを外す</button>
 </div>
 <div id="fnh" hidden></div>
+<aside id="chkp" hidden aria-label="点検">
+  <div class="tp-h"><b>点検</b><button id="ck-close" class="fbtn" aria-label="閉じる">×</button></div>
+  <div id="ck-tabs"></div><div id="ck-body"></div>
+</aside>
 <aside id="tryp" hidden aria-label="試す">
   <div class="tp-h"><b>試す</b><button id="tp-cmp" class="fbtn">比べる</button><button id="tp-close" class="fbtn" aria-label="閉じる">×</button></div>
   <div id="tp-tabs"></div>
@@ -327,6 +343,6 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 <script src="../kits-public.js"></script>
 <!-- .xlsx 読み込み用（SheetJS 0.20.3・同梱・CDNなし・file://で動く） -->
 <script src="xlsx.full.min.js"></script>
-<script src="calc.js?v=20270102-4"></script>
+<script src="calc.js?v=20270102-5"></script>
 </body>
 </html>
