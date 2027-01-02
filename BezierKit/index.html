@@ -2931,25 +2931,62 @@ function setCornerR(radius,doPush){
 function roundCorners(radius){setCornerR(radius,true);}
 // ---- 文字（OpenTypeフォント→ベジェ） ----
 // Noto 4本は日本語サブセット化して vendor/fonts/ に同梱（fonttools・CJK統合漢字ブロック全部U+4E00-9FFF＋かな記号・縦書きGSUBはgetPathで未使用のため除外。再生成: vendor/fonts/make_noto_subset.sh）
+const bundledFontDirs=['fonts', 'vendor/fonts'];
 const fontRegistry=new Map([
- ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:4.3,url:'vendor/fonts/noto-sans/NotoSansCJKjp-Regular.subset.woff'}],
- ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:4.4,url:'vendor/fonts/noto-sans/NotoSansCJKjp-Bold.subset.woff'}],
- ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:5.7,url:'vendor/fonts/noto-serif/NotoSerifCJKjp-Regular.subset.woff'}],
- ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:5.9,url:'vendor/fonts/noto-serif/NotoSerifCJKjp-Bold.subset.woff'}],
+ ['noto-sans-r',{label:'Noto Sans ゴシック R',mb:4.3,url:'noto-sans/NotoSansCJKjp-Regular.subset.woff'}],
+ ['noto-sans-b',{label:'Noto Sans ゴシック B',mb:4.4,url:'noto-sans/NotoSansCJKjp-Bold.subset.woff'}],
+ ['noto-serif-r',{label:'Noto Serif 明朝 R',mb:5.7,url:'noto-serif/NotoSerifCJKjp-Regular.subset.woff'}],
+ ['noto-serif-b',{label:'Noto Serif 明朝 B',mb:5.9,url:'noto-serif/NotoSerifCJKjp-Bold.subset.woff'}],
  // 同梱フォントを選んだときに読み込む。mb は圧縮ファイルのサイズ（10進MB）。
- ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:2.1,url:'vendor/fonts/gothic-pop/ZenMaruGothic-Regular.woff'}],
- ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:2.2,url:'vendor/fonts/gothic-pop/ZenMaruGothic-Bold.woff'}],
- ['shippori',{label:'しっぽり明朝',mb:4.5,url:'vendor/fonts/mincho-handwriting/ShipporiMincho-Regular.woff'}],
- ['klee',{label:'ペン字（Klee One）',mb:4.7,url:'vendor/fonts/mincho-handwriting/KleeOne-Regular.woff'}],
- ['yusei',{label:'手書き（Yusei Magic）',mb:1.5,url:'vendor/fonts/mincho-handwriting/YuseiMagic-Regular.woff'}],
- ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:3.0,url:'vendor/fonts/gothic-pop/MochiyPopOne-Regular.woff'}],
- ['rocknroll',{label:'ポップ（RocknRoll One）',mb:1.6,url:'vendor/fonts/gothic-pop/RocknRollOne-Regular.woff'}],
- ['dot16',{label:'ドット（DotGothic16）',mb:0.8,url:'vendor/fonts/gothic-pop/DotGothic16-Regular.woff'}]
+ ['zen-maru-r',{label:'丸ゴシック（Zen Maru）R',mb:2.1,url:'gothic-pop/ZenMaruGothic-Regular.woff'}],
+ ['zen-maru-b',{label:'丸ゴシック（Zen Maru）B',mb:2.2,url:'gothic-pop/ZenMaruGothic-Bold.woff'}],
+ ['shippori',{label:'しっぽり明朝',mb:4.5,url:'mincho-handwriting/ShipporiMincho-Regular.woff'}],
+ ['klee',{label:'ペン字（Klee One）',mb:4.7,url:'mincho-handwriting/KleeOne-Regular.woff'}],
+ ['yusei',{label:'手書き（Yusei Magic）',mb:1.5,url:'mincho-handwriting/YuseiMagic-Regular.woff'}],
+ ['mochiy',{label:'極太ポップ（Mochiy Pop）',mb:3.0,url:'gothic-pop/MochiyPopOne-Regular.woff'}],
+ ['rocknroll',{label:'ポップ（RocknRoll One）',mb:1.6,url:'gothic-pop/RocknRollOne-Regular.woff'}],
+ ['dot16',{label:'ドット（DotGothic16）',mb:0.8,url:'gothic-pop/DotGothic16-Regular.woff'}]
 ]);
 let currentFontKey='noto-sans-r',localFontSeq=0;
 const fontSelect=$('fontSelect');
 function rebuildFontSelect(){fontSelect.replaceChildren();fontRegistry.forEach((entry,key)=>{const o=document.createElement('option');o.value=key;o.textContent=entry.label+(entry.font?'':`（未読込・約${entry.mb}MB）`);fontSelect.appendChild(o);});fontSelect.value=currentFontKey;}
-async function ensureFont(key=currentFontKey){const entry=fontRegistry.get(key);if(!entry)throw new Error('フォント未登録');if(entry.font)return entry.font;if(!window.opentype)throw new Error('opentype.jsを読み込めなかった');if(!entry.loading){$('status').textContent=`フォント読込中…（${entry.label}・初回のみ約${entry.mb}MB）`;entry.loading=fetch(entry.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>{entry.font=window.opentype.parse(buf);$('status').textContent='フォント読込完了: '+entry.label;rebuildFontSelect();return entry.font;}).catch(err=>{entry.loading=null;$('status').textContent='フォント読込失敗。「追加…」で同梱のWOFFまたは手元のOTF・TTFを指定して';throw err;});}return entry.loading;}
+async function readBundledFont(path){
+ if(location.protocol==='file:'){
+  const filename=path.split('/').pop();
+  try{
+   return await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src=`font-data/${filename}.js`;
+    script.onload=()=>{
+     try{resolve(Uint8Array.from(atob(script.fontData),ch=>ch.charCodeAt(0)).buffer);}
+     catch(error){reject(error);}finally{script.remove();}
+    };
+    script.onerror=()=>{script.remove();reject(new Error('同梱フォントを読み込めません'));};
+    document.head.append(script);
+   });
+  }catch(_){} // 旧フォルダもローカルサーバーや検証用Chromeでは元のWOFFを読める
+ }
+ for(const dir of bundledFontDirs){
+  try{const r=await fetch(`${dir}/${path}`);if(r.ok)return await r.arrayBuffer();}catch(_){}
+ }
+ throw new Error('同梱フォントを読み込めません: '+path);
+}
+async function ensureFont(key=currentFontKey){
+ const entry=fontRegistry.get(key);
+ if(!entry)throw new Error('フォント未登録');
+ if(entry.font)return entry.font;
+ if(!window.opentype)throw new Error('opentype.jsを読み込めなかった');
+ if(!entry.loading){
+  $('status').textContent=`フォント読込中…（${entry.label}・初回のみ約${entry.mb}MB）`;
+  entry.loading=readBundledFont(entry.url).then(buf=>{
+   entry.font=window.opentype.parse(buf);$('status').textContent='フォント読込完了: '+entry.label;
+   rebuildFontSelect();return entry.font;
+  }).catch(error=>{
+   entry.loading=null;$('status').textContent='フォント読込失敗。フォルダ一式を確認するか、「追加…」でWOFF・OTF・TTFを指定してください';
+   throw error;
+  });
+ }
+ return entry.loading;
+}
 function loadLocalFont(file){file.arrayBuffer().then(buf=>{const parsed=window.opentype.parse(buf);const key='local-'+(++localFontSeq);fontRegistry.set(key,{label:file.name,mb:0,url:'',font:parsed});currentFontKey=key;rebuildFontSelect();$('status').textContent='フォント読込完了: '+file.name;refontSelection();}).catch(err=>{$('status').textContent='このフォントは読み込めなかった';console.error(err);});}
 // 文字レイアウト: 複数行(\n)・字間・行間・縦書き対応。1文字ずつ配置する
 // パス上文字: パスの弧長テーブルを作り、各文字を接線方向に回転させて配置する
