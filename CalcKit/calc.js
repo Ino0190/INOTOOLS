@@ -87,7 +87,7 @@ function tokenize(src){
     if(ch===' '){ i++; continue; }
     if(/[0-9.]/.test(ch)){ let j=i; while(j<src.length&&/[0-9.]/.test(src[j]))j++;
       toks.push({t:'num',v:parseFloat(src.slice(i,j))}); i=j; continue; }
-    if(ch==='"'){ let j=i+1,s=''; while(j<src.length&&src[j]!=='"'){ s+=src[j]; j++; }
+    if(ch==='"'){ let j=i+1,s=''; while(j<src.length){ if(src[j]==='"'){ if(src[j+1]!=='"')break; j++; } s+=src[j]; j++; }   // "" は文字の "
       toks.push({t:'str',v:s}); i=j+1; continue; }
     if(src.slice(i,i+5)==='#REF!'){ toks.push({t:'err',v:'#REF!'}); i+=5; continue; }
     if(ch==="'"){ // 'シート名'!A1（スペース等を含むシート名）
@@ -153,8 +153,9 @@ function parseFormula(src){
       if(peek()&&peek().t==='op'&&peek().v==='('){ next();
         const args=[];
         if(peek()&&!(peek().t==='op'&&peek().v===')')){
-          args.push(parseExpr(0));
-          while(peek()&&peek().t==='op'&&peek().v===','){ next(); args.push(parseExpr(0)); }
+          const arg=()=>{ const q=peek(); return q&&q.t==='op'&&(q.v===','||q.v===')')? {n:'blank'} : parseExpr(0); };   // PMT(r,n,p,,1) の空き
+          args.push(arg());
+          while(peek()&&peek().t==='op'&&peek().v===','){ next(); args.push(arg()); }
         }
         const cl=next(); if(!cl||cl.v!==')') throw {e:'#NAME?'};
         return {n:'call',f:t.v,args:args};
@@ -387,6 +388,112 @@ const SPECIAL_FUNCS={
     return found? n+1 : {e:'#N/A'}; },
 };
 
+// ==== 関数の追加（2027-01-02）: XLOOKUP・お金・統計・文字・絞り込み対応の集計 ====
+function nums2(a,need){ const n=numsOf(a); return isErr(n)? n : n.length<(need||1)? {e:'#DIV/0!'} : n; }
+function statVar(a,pop){ const n=nums2(a,pop?1:2); if(isErr(n))return n; const m=n.reduce((s,x)=>s+x,0)/n.length;
+  return n.reduce((s,x)=>s+(x-m)*(x-m),0)/(pop?n.length:n.length-1); }
+function sqrtOf(v){ return isErr(v)? v : Math.sqrt(v); }
+function quantile(n,q){ const s=n.slice().sort((a,b)=>a-b), i=(s.length-1)*q, k=Math.floor(i); return k+1<s.length? s[k]+(s[k+1]-s[k])*(i-k) : s[k]; }
+function moneyArgs(a,n){ const o=[]; for(let i=0;i<n;i++){ const v=numArg(a,i,0); if(isErr(v))return v; o.push(v); } return o; }
+function annuity(rate,n,type){ return rate===0? n : (1+rate*type)*(Math.pow(1+rate,n)-1)/rate; }
+function pmtOf(rate,n,pv,fv,type){ return n===0? {e:'#NUM!'} : -(pv*Math.pow(1+rate,n)+fv)/annuity(rate,n,type); }
+function fvOf(rate,n,pmt,pv,type){ return -(pv*Math.pow(1+rate,n)+pmt*annuity(rate,n,type)); }
+function ipmtOf(rate,per,n,pv,fv,type){ if(per<1||per>n) return {e:'#NUM!'}; const p=pmtOf(rate,n,pv,fv,type); if(isErr(p))return p;
+  if(type&&per===1) return 0; const v=fvOf(rate,per-1,p,pv,type)*rate; return type? v/(1+rate) : v; }
+function solveRate(f,guess){ // 符号が変わる所を近い順に探して二分法で詰める
+  let prev=null; const xs=[guess]; for(let i=1;i<=400;i++){ const d=i*0.01*(1+i/40); xs.push(guess+d); if(guess-d>-0.9999) xs.push(guess-d); }
+  xs.push(-0.9999); xs.sort((a,b)=>a-b); let best=null;
+  for(const x of xs){ const y=f(x); if(!isFinite(y)){ prev=null; continue; } if(y===0) return x;
+    if(prev&&prev.y*y<0){ const d=Math.min(Math.abs(prev.x-guess),Math.abs(x-guess)); if(!best||d<best.d) best={a:prev.x,b:x,ya:prev.y,d}; } prev={x,y}; }
+  if(!best) return {e:'#NUM!'}; let {a,b,ya}=best;
+  for(let i=0;i<200;i++){ const m=(a+b)/2,y=f(m); if(y===0||b-a<1e-15) return m; if(ya*y<0) b=m; else { a=m; ya=y; } } return (a+b)/2; }
+Object.assign(FUNCS,{
+  MEDIAN:a=>{ const n=nums2(a); return isErr(n)?n:quantile(n,0.5); },
+  STDEV:a=>sqrtOf(statVar(a,false)), STDEVP:a=>sqrtOf(statVar(a,true)),
+  VAR:a=>statVar(a,false), VARP:a=>statVar(a,true),
+  COUNTBLANK:a=>a.filter(v=>v===''||v==null).length,
+  TRUNC:a=>FUNCS.ROUNDDOWN([a[0],a[1]??0]),
+  MROUND:a=>{ const x=toNum(a[0]),g=toNum(a[1]); if(isErr(x))return x; if(isErr(g))return g; if(g===0)return 0; return x*g<0? {e:'#NUM!'} : Math.sign(x)*Math.round(num15(x/g))*Math.abs(g)+0; },
+  EXP:a=>{ const n=toNum(a[0]); return isErr(n)?n:Math.exp(n); },
+  LN:a=>{ const n=toNum(a[0]); return isErr(n)?n:n<=0?{e:'#NUM!'}:Math.log(n); },
+  LOG:a=>{ const n=toNum(a[0]),b=numArg(a,1,10); if(isErr(n))return n; if(isErr(b))return b; return n<=0||b<=0||b===1? {e:'#NUM!'} : num15(Math.log(n)/Math.log(b)); },
+  SIGN:a=>{ const n=toNum(a[0]); return isErr(n)?n:Math.sign(n); },
+  PI:()=>Math.PI,
+  ISNA:a=>isErr(a[0])&&a[0].e==='#N/A'?1:0,
+  ISERR:a=>isErr(a[0])&&a[0].e!=='#N/A'?1:0,
+  NA:()=>({e:'#N/A'}),
+  SUBSTITUTE:a=>{ for(const v of a) if(isErr(v))return v; const s=displayVal(a[0]),o=displayVal(a[1]),w=displayVal(a[2]); if(o==='')return s;
+    const k=a[3]==null||a[3]===''? 0 : toNum(a[3]); if(isErr(k))return k; if(!k) return s.split(o).join(w);
+    let i=-o.length; for(let n=0;n<k;n++){ i=s.indexOf(o,i+o.length); if(i<0)return s; } return s.slice(0,i)+w+s.slice(i+o.length); },
+  REPLACE:a=>{ const s=strOf(a[0]),st=toNum(a[1]),n=toNum(a[2]); if(isErr(s))return s; if(isErr(st))return st; if(isErr(n))return n; if(st<1||n<0)return {e:'#VALUE!'};
+    const c=[...s]; return c.slice(0,st-1).join('')+displayVal(a[3])+c.slice(st-1+n).join(''); },
+  FIND:a=>{ const k=strOf(a[0]),s=strOf(a[1]),st=numArg(a,2,1); if(isErr(k))return k; if(isErr(s))return s; if(isErr(st))return st;
+    const i=s.indexOf(k,st-1); return st<1||i<0? {e:'#VALUE!'} : i+1; },
+  SEARCH:a=>{ const k=strOf(a[0]),s=strOf(a[1]),st=numArg(a,2,1); if(isErr(k))return k; if(isErr(s))return s; if(isErr(st))return st; if(st<1)return {e:'#VALUE!'};
+    for(let i=st-1;i<=s.length;i++) if(/[*?~]/.test(k)? wildRe(k+'*').test(s.slice(i)) : s.slice(i,i+k.length).toLowerCase()===k.toLowerCase()) return i+1; return {e:'#VALUE!'}; },
+  REPT:a=>{ const s=strOf(a[0]),n=toNum(a[1]); if(isErr(s))return s; if(isErr(n))return n; return n<0||n*s.length>32767? {e:'#VALUE!'} : s.repeat(Math.trunc(n)); },
+  // お金（支払いはマイナス、受け取りはプラス。Excelと同じ）
+  PMT:a=>{ const m=moneyArgs(a,5); return isErr(m)?m:pmtOf(m[0],m[1],m[2],m[3],m[4]?1:0); },
+  FV:a=>{ const m=moneyArgs(a,5); return isErr(m)?m:fvOf(m[0],m[1],m[2],m[3],m[4]?1:0)+0; },
+  PV:a=>{ const m=moneyArgs(a,5); return isErr(m)?m:-(m[3]+m[2]*annuity(m[0],m[1],m[4]?1:0))/Math.pow(1+m[0],m[1])+0; },
+  IPMT:a=>{ const m=moneyArgs(a,6); return isErr(m)?m:ipmtOf(m[0],m[1],m[2],m[3],m[4],m[5]?1:0)+0; },
+  PPMT:a=>{ const m=moneyArgs(a,6); if(isErr(m))return m; const i=ipmtOf(m[0],m[1],m[2],m[3],m[4],m[5]?1:0); return isErr(i)?i:pmtOf(m[0],m[2],m[3],m[4],m[5]?1:0)-i; },
+  NPER:a=>{ const m=moneyArgs(a,5); if(isErr(m))return m; const [r,p,pv,fv]=m,t=m[4]?1:0; if(r===0) return p===0? {e:'#NUM!'} : -(pv+fv)/p;
+    const k=p*(1+r*t)/r, q=(k-fv)/(pv+k); return q>0? Math.log(q)/Math.log(1+r) : {e:'#NUM!'}; },
+  RATE:a=>{ const m=moneyArgs(a,5),g=numArg(a,5,0.1); if(isErr(m))return m; if(isErr(g))return g; const t=m[4]?1:0;
+    return solveRate(r=>m[2]*Math.pow(1+r,m[0])+m[1]*annuity(Math.abs(r)<1e-12?0:r,m[0],t)+m[3],g); },
+  NPV:a=>{ const r=toNum(a[0]); if(isErr(r))return r; const n=numsOf(a.slice(1)); if(isErr(n))return n; return r===-1? {e:'#DIV/0!'} : n.reduce((s,x,i)=>s+x/Math.pow(1+r,i+1),0); },
+});
+FUNCS['STDEV.S']=FUNCS.STDEV; FUNCS['STDEV.P']=FUNCS.STDEVP; FUNCS['VAR.S']=FUNCS.VAR; FUNCS['VAR.P']=FUNCS.VARP;
+function nthOf(nd,si,desc){ const k=toNum(evalScalar(nd.args[1]??{n:'num',v:1},si)); if(isErr(k))return k; const n=numsOf(flatten(nd.args[0],si)); if(isErr(n))return n;
+  n.sort((a,b)=>desc? b-a : a-b); const i=Math.ceil(k)-1; return i<0||i>=n.length? {e:'#NUM!'} : n[i]; }
+function pctOf(nd,si,div){ const q=toNum(evalScalar(nd.args[1]??{n:'num',v:0},si)); if(isErr(q))return q; const n=numsOf(flatten(nd.args[0],si)); if(isErr(n))return n;
+  return !n.length||q<0||q>div? {e:'#NUM!'} : quantile(n,(div===4?Math.trunc(q):q)/div); }
+function ifsList(nd,si){ const tv=rangeArg(nd.args[0],si); if(isErr(tv))return tv; const pairs=readCritPairs(nd,si,1); if(isErr(pairs))return pairs; const out=[];
+  if(pairs.some(p=>p.rng.length!==tv.rng.length)) return {e:'#VALUE!'};
+  for(let i=0;i<tv.rng.length;i++){ const m=critsMatch(pairs,i); if(isErr(m))return m; if(m){ const x=cellValue(tv.rng[i],tv.si); if(isErr(x))return x; if(typeof x==='number') out.push(x); } } return out; }
+function rowFilteredOut(si,r){ // そのシートの絞り込みで隠れている行か（計算の途中でも使えるよう、値は cellValue から取る）
+  const f=doc.sheets[si].filter; if(!f||!f.sel||r<=f.r||r>f.r2) return false;
+  for(const k in f.sel){ const a=addrOf(r,+k); cellValue(a,si); if(f.sel[k]&&f.sel[k].indexOf(displayOfIn(si,a))<0) return true; } return false; }
+const SUBTOTAL_FN={1:'AVERAGE',2:'COUNT',3:'COUNTA',4:'MAX',5:'MIN',6:'PRODUCT',7:'STDEV',8:'STDEVP',9:'SUM',10:'VAR',11:'VARP'};
+Object.assign(SPECIAL_FUNCS,{
+  IFNA:(nd,si)=>{ const v=evalScalar(nd.args[0]??{n:'num',v:0},si); return isErr(v)&&v.e==='#N/A'? evalScalar(nd.args[1]??{n:'str',v:''},si) : v; },
+  CHOOSE:(nd,si)=>{ const k=toNum(evalScalar(nd.args[0],si)); if(isErr(k))return k; const a=nd.args[Math.trunc(k)]; return k<1||!a? {e:'#VALUE!'} : evalScalar(a,si); },
+  SWITCH:(nd,si)=>{ const v=evalScalar(nd.args[0],si); if(isErr(v))return v; const lc=x=>typeof x==='string'? x.toLowerCase() : x; let i=1;
+    for(;i+1<nd.args.length;i+=2){ const k=evalScalar(nd.args[i],si); if(isErr(k))return k; if(lc(k)===lc(v)) return evalScalar(nd.args[i+1],si); } return i<nd.args.length? evalScalar(nd.args[i],si) : {e:'#N/A'}; },
+  ROW:nd=>{ const a=nd.args[0]; return a&&(a.v||a.a)? parseAddr(a.v||a.a).r+1 : {e:'#VALUE!'}; },
+  COLUMN:nd=>{ const a=nd.args[0]; return a&&(a.v||a.a)? parseAddr(a.v||a.a).c+1 : {e:'#VALUE!'}; },
+  ROWS:nd=>{ const g=rangeGrid(nd.args[0]); return g? g.rows : 1; },
+  COLUMNS:nd=>{ const g=rangeGrid(nd.args[0]); return g? g.cols : 1; },
+  LARGE:(nd,si)=>nthOf(nd,si,true), SMALL:(nd,si)=>nthOf(nd,si,false),
+  PERCENTILE:(nd,si)=>pctOf(nd,si,1), QUARTILE:(nd,si)=>pctOf(nd,si,4),
+  MAXIFS:(nd,si)=>{ const n=ifsList(nd,si); return isErr(n)?n:n.length? Math.max(...n):0; },
+  MINIFS:(nd,si)=>{ const n=ifsList(nd,si); return isErr(n)?n:n.length? Math.min(...n):0; },
+  AVERAGEIFS:(nd,si)=>{ const n=ifsList(nd,si); return isErr(n)?n:n.length? n.reduce((s,x)=>s+x,0)/n.length:{e:'#DIV/0!'}; },
+  TEXTJOIN:(nd,si)=>{ const d=evalScalar(nd.args[0]??{n:'str',v:''},si); if(isErr(d))return d; const skip=toNum(evalScalar(nd.args[1]??{n:'num',v:1},si)); if(isErr(skip))return skip;
+    const out=[]; for(const a of nd.args.slice(2)) for(const v of flatten(a,si)){ if(isErr(v))return v; const t=displayVal(v); if(t!==''||!skip) out.push(t); } return out.join(displayVal(d)); },
+  IRR:(nd,si)=>{ const n=numsOf(flatten(nd.args[0]??{n:'num',v:0},si)); if(isErr(n))return n; const g=nd.args[1]? toNum(evalScalar(nd.args[1],si)) : 0.1; if(isErr(g))return g;
+    if(!n.some(x=>x>0)||!n.some(x=>x<0)) return {e:'#NUM!'}; return solveRate(r=>n.reduce((s,x,i)=>s+x/Math.pow(1+r,i),0),g); },
+  XLOOKUP:(nd,si)=>{ // XLOOKUP(キー, 探す範囲, 返す範囲, [無い時], [一致 0/-1/1/2], [順 1/-1])
+    const key=evalScalar(nd.args[0],si); if(isErr(key))return key; const lk=rangeArg(nd.args[1],si),rt=rangeArg(nd.args[2],si); if(isErr(lk))return lk; if(isErr(rt))return rt;
+    if(lk.rng.length!==rt.rng.length) return {e:'#VALUE!'};
+    const opt=(i,d)=>nd.args[i]&&nd.args[i].n!=='blank'? toNum(evalScalar(nd.args[i],si)) : d, mode=opt(4,0), dir=opt(5,1); if(isErr(mode))return mode; if(isErr(dir))return dir;
+    const lc=x=>typeof x==='string'? x.toLowerCase() : x, k=lc(key), N=lk.rng.length; let best=-1,bv=null;
+    for(let j=0;j<N;j++){ const i=dir<0? N-1-j : j, v=lc(cellValue(lk.rng[i],lk.si)); if(isErr(v)||typeof v!==typeof k) continue;
+      if(mode===2&&typeof k==='string'? wildRe(k).test(v) : v===k) return cellValue(rt.rng[i],rt.si);
+      if((mode===-1&&v!==''&&v<k&&(best<0||v>bv))||(mode===1&&v>k&&(best<0||v<bv))){ best=i; bv=v; } }
+    if(best>=0) return cellValue(rt.rng[best],rt.si);
+    return nd.args[3]&&nd.args[3].n!=='blank'? evalScalar(nd.args[3],si) : {e:'#N/A'}; },
+  SUBTOTAL:(nd,si)=>{ // 絞り込みで隠れた行と、範囲の中にある別の SUBTOTAL は数えない
+    const k=toNum(evalScalar(nd.args[0],si)); if(isErr(k))return k; const fn=SUBTOTAL_FN[k>100? k-100 : k]; if(!fn) return {e:'#VALUE!'}; const vs=[], hid={};
+    for(const a of nd.args.slice(1)){ const rv=a.n==='ref'? (x=>x<0? {e:'#REF!'} : {rng:[a.v.replace(/\$/g,'')],si:x})(resolveSheet(a,si)) : rangeArg(a,si); if(isErr(rv))return rv;
+      for(const ad of rv.rng){ const r=parseAddr(ad).r, key=rv.si+':'+r; if(!(key in hid)) hid[key]=rowFilteredOut(rv.si,r); if(hid[key]) continue;
+        const c=doc.sheets[rv.si].cells[ad]; if(c&&/^=\s*SUBTOTAL\(/i.test(c.v||'')) continue; vs.push(cellValue(ad,rv.si)); } }
+    return FUNCS[fn](vs); },
+});
+SPECIAL_FUNCS['RANK.EQ']=SPECIAL_FUNCS.RANK; SPECIAL_FUNCS['PERCENTILE.INC']=SPECIAL_FUNCS.PERCENTILE; SPECIAL_FUNCS['QUARTILE.INC']=SPECIAL_FUNCS.QUARTILE;
+function usesSubtotal(){ return doc.sheets.some(s=>{ for(const a in s.cells) if(/SUBTOTAL\(/i.test(s.cells[a].v||'')) return true; return false; }); }
+
 let busy=null; // 循環参照検出
 function cellValue(a,si){
   const ad=a.replace(/\$/g,'');
@@ -432,6 +539,7 @@ function evalNode(nd,si){
   switch(nd.n){
     case 'num': return nd.v;
     case 'str': return nd.v;
+    case 'blank': return '';
     case 'ref': { const k=resolveSheet(nd,si); return k<0? {e:'#REF!'} : cellValue(nd.v,k); }
     case 'range': { const k=resolveSheet(nd,si); return k<0? {e:'#REF!'} : {rng:rangeAddrs(nd.a,nd.b),si:k}; }
     case 'neg': { const v=toNum(evalScalar(nd.a,si)); return isErr(v)?v:-v; }
@@ -500,7 +608,7 @@ function evalCall(nd,si){
   }
   if(f==='IF'){
     const c=toNum(evalScalar(nd.args[0],si)); if(isErr(c))return c;
-    return c!==0? evalScalar(nd.args[1]??{n:'num',v:0},si) : evalScalar(nd.args[2]??{n:'num',v:0},si);
+    const pick=nd.args[c!==0?1:2]; return !pick||pick.n==='blank'? 0 : evalScalar(pick,si);
   }
   if(f==='SUMIF'||f==='COUNTIF'){
     const rv=evalNode(nd.args[0],si); if(!rv||!rv.rng) return {e:'#VALUE!'};
@@ -769,8 +877,8 @@ function updateStatus(){
   const single=(s.r1===s.r2&&s.c1===s.c2);
   $('st-sel').textContent=single? addrOf(cur.r,cur.c) : addrOf(s.r1,s.c1)+':'+addrOf(s.r2,s.c2);
   const nums=[];
-  for(let r=s.r1;r<=s.r2;r++) for(let c=s.c1;c<=s.c2;c++){
-    const v=V(addrOf(r,c)); if(typeof v==='number') nums.push(v); }
+  for(let r=s.r1;r<=s.r2;r++){ if(!rowVisible(r)) continue;   // 絞り込みで隠れた行は数えない
+    for(let c=s.c1;c<=s.c2;c++){ const v=V(addrOf(r,c)); if(typeof v==='number') nums.push(v); } }
   $('st-sum').textContent=nums.length? fmtNum(nums.reduce((a,b)=>a+b,0),'num') : '-';
   $('st-avg').textContent=nums.length? fmtNum(nums.reduce((a,b)=>a+b,0)/nums.length,'num') : '-';
   $('st-cnt').textContent=nums.length||'-';
@@ -828,7 +936,7 @@ function startEdit(initial){
 }
 function endEdit(save,move){
   if(!editing) return;
-  const v=ed().value; ed().style.display='none'; editing=false;
+  const v=ed().value; ed().style.display='none'; editing=false; endPoint(); hideFnHelp();
   if(save) setCellAndRecalc(addrOf(cur.r,cur.c),v);
   $('grid-wrap').focus();
   if(move==='down') moveCur(1,0); else if(move==='right') moveCur(0,1);
@@ -1205,7 +1313,7 @@ function xlsxFormula(raw,names){
     catch(_){return null;}
   }
   return mapOutsideQuotes(body,part=>part.replace(
-    /('[^']*'|[\w.$\u00C0-\uFFFF]+)!(\$?[A-Z]+\$?\d+)|\b(IFS|CONCAT|DAYS)(?=\s*\()/gi,
+    /('[^']*'|[\w.$\u00C0-\uFFFF]+)!(\$?[A-Z]+\$?\d+)|\b(IFS|CONCAT|DAYS|XLOOKUP|TEXTJOIN|MAXIFS|MINIFS|SWITCH|IFNA|STDEV\.[SP]|VAR\.[SP]|RANK\.EQ|PERCENTILE\.INC|QUARTILE\.INC)(?=\s*\()/gi,
     (_,sheetName,address,newFunction)=>{
       if(newFunction)return '_xlfn.'+newFunction.toUpperCase();
       const from=sheetName.replace(/^'|'$/g,'');
@@ -1649,10 +1757,17 @@ function buildSlideHtml(){
     }
     rows+='</tr>';
   }
+  return slidePage(`<table data-x="64" data-y="120" data-w="1152"
+         style="position:absolute;left:64px;top:120px;width:1152px;border-collapse:collapse;font-size:${fs}px;table-layout:fixed">
+    <colgroup>${colPx.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
+    ${rows}
+  </table>`,doc.name);
+}
+function slidePage(body,title){ // SlideKit形式の1枚（見出し＋中身）
   const editJs=new URL('../SlideKit/slide-edit.js',location.href).href;
   return `<!DOCTYPE html>
 <html lang="ja">
-<head><meta charset="utf-8"><title>${escHtml(doc.name)}</title>
+<head><meta charset="utf-8"><title>${escHtml(title)}</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Yu Gothic','游ゴシック','Noto Sans JP',sans-serif;background:#2d3748;display:flex;flex-direction:column;align-items:center;padding:20px 0 60px;font-weight:400}
@@ -1660,15 +1775,11 @@ body{font-family:'Yu Gothic','游ゴシック','Noto Sans JP',sans-serif;backgro
 .tb{position:absolute;overflow:hidden;line-height:1.5}
 </style></head>
 <body>
-<!-- SLIDE: ${escHtml(doc.name)} -->
+<!-- SLIDE: ${escHtml(title)} -->
 <div class="slide" data-bg="#fafafa" style="background:#fafafa">
   <div class="tb" data-x="64" data-y="48" data-w="1152" data-h="44" data-font-size="28" data-bold="1" data-color="#183251"
-       style="left:64px;top:48px;width:1152px;height:44px;font-size:28px;font-weight:700;color:#183251">${escHtml(doc.name)}</div>
-  <table data-x="64" data-y="120" data-w="1152"
-         style="position:absolute;left:64px;top:120px;width:1152px;border-collapse:collapse;font-size:${fs}px;table-layout:fixed">
-    <colgroup>${colPx.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
-    ${rows}
-  </table>
+       style="left:64px;top:48px;width:1152px;height:44px;font-size:28px;font-weight:700;color:#183251">${escHtml(title)}</div>
+  ${body}
 </div>
 <!-- /SLIDE -->
 <script src="${editJs}"><\/script>
@@ -1693,6 +1804,7 @@ function buildChartData(){
   const nR=u.r2-r0+1, nC=u.c2-c0+1;                  // データ行数・列数
   const byRows=nC>nR;                                // 横長なら 行=系列・列=ラベル
   const labels=[], series=[];
+  const isBold=(r,c)=>!!(sheet().cells[addrOf(r,c)]||{}).bold;
   const yenish=(r,c)=>{ const cl=sheet().cells[addrOf(r,c)]; return cl&&cl.fmt==='yen'; };
   if(byRows){
     for(let c=c0;c<=u.c2;c++) labels.push(hR? (disp(u.r1,c)||colName(c)) : colName(c));
@@ -1700,7 +1812,7 @@ function buildChartData(){
       let hasNum=false,yen=0,n=0;
       for(let c=c0;c<=u.c2;c++){ if(typeof val(r,c)==='number'){ hasNum=true; n++; if(yenish(r,c))yen++; } }
       if(!hasNum) continue;
-      series.push({name:hC? (disp(r,u.c1)||String(r-r0+1)) : '行'+(r+1), yen:yen>n/2,
+      series.push({name:hC? (disp(r,u.c1)||String(r-r0+1)) : '行'+(r+1), yen:yen>n/2, bold:hC&&isBold(r,u.c1),
         values:labels.map((_,i)=>{ const v=val(r,c0+i); return typeof v==='number'? v:0; })});
     }
   }else{
@@ -1709,7 +1821,7 @@ function buildChartData(){
       let hasNum=false,yen=0,n=0;
       for(let r=r0;r<=u.r2;r++){ if(typeof val(r,c)==='number'){ hasNum=true; n++; if(yenish(r,c))yen++; } }
       if(!hasNum) continue;
-      series.push({name:hR? (disp(u.r1,c)||colName(c)) : colName(c), yen:yen>n/2,
+      series.push({name:hR? (disp(u.r1,c)||colName(c)) : colName(c), yen:yen>n/2, bold:false,
         values:labels.map((_,i)=>{ const v=val(r0+i,c); return typeof v==='number'? v:0; })});
     }
   }
@@ -1745,6 +1857,249 @@ function openModal(html,wide){
   const c=$('m-cancel'); if(c) c.onclick=closeModal;
 }
 function closeModal(){ $('modal-bg').classList.remove('show'); $('modal').innerHTML=''; }
+
+// ==== 式の入力を助ける: クリックでセル番地・関数の候補・引数の説明 ====
+let pointing=null, pointDrag=false;      // {box,from,end,anchor} 直前にクリックで入れた番地
+function formulaBox(){ const b=editing? ed() : document.activeElement===$('fx')? $('fx') : null; return b&&b.value[0]==='='&&!READONLY? b : null; }
+function inString(t){ return (t.split('"').length-1)%2===1; }
+function endPoint(){ pointing=null; $('fill-box').style.display='none'; }
+function pointAt(p,extend){ // 式を書いている途中なら、セルの番地を入れて true
+  const b=formulaBox(); if(!b) return false;
+  const live=pointing&&pointing.box===b&&b.selectionStart===pointing.end;
+  if(extend&&!live) return false;
+  const head=b.value.slice(0,live? pointing.from : b.selectionStart);
+  if(!live&&(inString(head)||!/[=(,+\-*\/^&<>:]\s*$/.test(head))) return false;
+  const a=extend? pointing.anchor : p, rg={r1:Math.min(a.r,p.r),c1:Math.min(a.c,p.c),r2:Math.max(a.r,p.r),c2:Math.max(a.c,p.c)};
+  const ref=rangeToStr(rg), tail=b.value.slice(live? pointing.end : b.selectionEnd);
+  b.value=head+ref+tail; b.setSelectionRange(head.length+ref.length,head.length+ref.length);
+  pointing={box:b,from:head.length,end:head.length+ref.length,anchor:a};
+  if(b!==$('fx')) $('fx').value=b.value;
+  positionBox($('fill-box'),rg); showFnHelp(b);
+  return true;
+}
+// 名前: [引数, 説明]
+const FN_HELP={
+  SUM:['数値, …','合計'],AVERAGE:['数値, …','平均'],MIN:['数値, …','最小'],MAX:['数値, …','最大'],COUNT:['値, …','数値の個数'],COUNTA:['値, …','空でないセルの個数'],COUNTBLANK:['範囲','空のセルの個数'],
+  SUBTOTAL:['集計(9=合計 1=平均 3=個数), 範囲','絞り込みで見えている行だけを集計'],PRODUCT:['数値, …','掛け合わせる'],SUMPRODUCT:['範囲1, 範囲2, …','同じ位置どうしを掛けて合計'],
+  IF:['条件, 合うとき, 合わないとき','条件で値を変える'],IFS:['条件1, 値1, …','上から順に条件を見る'],SWITCH:['値, 候補1, 結果1, …, その他','値で結果を選ぶ'],CHOOSE:['番号, 値1, 値2, …','番号で値を選ぶ'],
+  IFERROR:['値, エラーのとき','エラーを別の値にする'],IFNA:['値, 無いとき','#N/A を別の値にする'],AND:['条件, …','すべて合うか'],OR:['条件, …','どれか合うか'],NOT:['条件','逆にする'],
+  SUMIF:['条件範囲, 条件, [合計範囲]','条件に合う分の合計'],SUMIFS:['合計範囲, 条件範囲1, 条件1, …','すべての条件に合う分の合計'],COUNTIF:['範囲, 条件','条件に合う個数'],COUNTIFS:['条件範囲1, 条件1, …','すべての条件に合う個数'],
+  AVERAGEIF:['条件範囲, 条件, [平均範囲]','条件に合う分の平均'],AVERAGEIFS:['平均範囲, 条件範囲1, 条件1, …','すべての条件に合う分の平均'],MAXIFS:['最大範囲, 条件範囲1, 条件1, …','条件に合う中の最大'],MINIFS:['最小範囲, 条件範囲1, 条件1, …','条件に合う中の最小'],
+  XLOOKUP:['キー, 探す範囲, 返す範囲, [無いとき]','表から探して返す（完全一致）'],VLOOKUP:['キー, 範囲, 何列目, 0','左端の列から探す（0で完全一致）'],HLOOKUP:['キー, 範囲, 何行目, 0','上端の行から探す'],INDEX:['範囲, 行, [列]','位置を指定して取り出す'],MATCH:['キー, 範囲, 0','何番目にあるか'],
+  ROUND:['数値, 桁','四捨五入'],ROUNDUP:['数値, 桁','切り上げ'],ROUNDDOWN:['数値, 桁','切り捨て'],TRUNC:['数値, [桁]','小数を切り捨て'],MROUND:['数値, 単位','単位の倍数に丸める'],CEILING:['数値, 単位','単位の倍数に切り上げ'],FLOOR:['数値, 単位','単位の倍数に切り捨て'],
+  ABS:['数値','絶対値'],INT:['数値','整数に切り下げ'],MOD:['数値, 割る数','余り'],POWER:['数値, 指数','べき乗'],SQRT:['数値','平方根'],EXP:['数値','eのべき乗'],LN:['数値','自然対数'],LOG:['数値, [底]','対数'],SIGN:['数値','符号'],PI:['','円周率'],
+  MEDIAN:['数値, …','中央値'],STDEV:['数値, …','標準偏差（標本）'],STDEVP:['数値, …','標準偏差（全体）'],VAR:['数値, …','分散（標本）'],VARP:['数値, …','分散（全体）'],LARGE:['範囲, 順位','大きい方から何番目'],SMALL:['範囲, 順位','小さい方から何番目'],RANK:['数値, 範囲, [1で昇順]','順位'],PERCENTILE:['範囲, 0〜1','百分位'],QUARTILE:['範囲, 0〜4','四分位'],
+  PMT:['利率, 回数, 借入額','毎回の返済額（月払いは年利÷12）'],IPMT:['利率, 何回目, 回数, 借入額','返済のうち利息の分'],PPMT:['利率, 何回目, 回数, 借入額','返済のうち元金の分'],NPER:['利率, 返済額, 借入額','返し終わるまでの回数'],RATE:['回数, 返済額, 借入額','利率'],PV:['利率, 回数, 毎回の額','今の価値'],FV:['利率, 回数, 毎回の額, [元手]','将来の価値'],NPV:['割引率, 収支, …','正味現在価値'],IRR:['収支の範囲','内部収益率'],
+  TODAY:['','今日'],DATE:['年, 月, 日','日付を作る'],YEAR:['日付','年'],MONTH:['日付','月'],DAY:['日付','日'],EDATE:['日付, 月数','何か月後'],EOMONTH:['日付, 月数','月末'],DAYS:['終わり, 始まり','日数'],WEEKDAY:['日付, [種類]','曜日の番号'],NETWORKDAYS:['始まり, 終わり','土日を除く日数'],
+  TEXT:['値, "書式"','書式をつけて文字にする'],TEXTJOIN:['区切り, 1, 範囲, …','区切りを入れてつなぐ'],CONCAT:['文字, …','つなぐ'],LEFT:['文字, 文字数','左から'],RIGHT:['文字, 文字数','右から'],MID:['文字, 何文字目, 文字数','途中から'],LEN:['文字','文字数'],SUBSTITUTE:['文字, 前, 後','置き換える'],REPLACE:['文字, 何文字目, 文字数, 後','位置で置き換える'],FIND:['探す文字, 文字','何文字目か（大小を区別）'],SEARCH:['探す文字, 文字','何文字目か'],TRIM:['文字','余分な空白を取る'],UPPER:['文字','大文字'],LOWER:['文字','小文字'],REPT:['文字, 回数','くり返す'],VALUE:['文字','数値にする'],
+  ISBLANK:['値','空か'],ISNUMBER:['値','数値か'],ISTEXT:['値','文字か'],ISERROR:['値','エラーか'],ISNA:['値','#N/A か'],ROW:['セル','行番号'],COLUMN:['セル','列番号'],ROWS:['範囲','行数'],COLUMNS:['範囲','列数'],
+};
+let fnBox=null, fnList=[], fnSel=-1;
+function hideFnHelp(){ const h=$('fnh'); if(h) h.hidden=true; fnList=[]; fnSel=-1; }
+function openCall(t){ // カーソルが中にいる関数と、何番目の引数か
+  const st=[]; let q=false;
+  for(let i=0;i<t.length;i++){ const ch=t[i]; if(ch==='"'){ q=!q; continue; } if(q) continue;
+    if(ch==='('){ const m=/([A-Za-z][A-Za-z0-9.]*)$/.exec(t.slice(0,i)); st.push({f:m? m[1].toUpperCase() : '',n:0}); } else if(ch===')') st.pop(); else if(ch===','&&st.length) st[st.length-1].n++; }
+  return st.reverse().find(x=>FN_HELP[x.f]);
+}
+function showFnHelp(b){
+  const h=$('fnh'); hideFnHelp(); fnBox=b;
+  const t=b.value.slice(0,b.selectionStart); if(t[0]!=='='||inString(t)) return;
+  const w=/(?:^=|[^A-Za-z0-9_.$!\u00C0-\uFFFF])([A-Za-z]{1,12})$/.exec(t);
+  if(w){ const k=w[1].toUpperCase(); fnList=Object.keys(FN_HELP).filter(n=>n.startsWith(k)).sort((x,y)=>x.length-y.length||(x<y?-1:1)).slice(0,8); }
+  if(fnList.length) h.innerHTML=fnList.map((n,i)=>`<button type="button" data-i="${i}"><b>${n}</b><span>${escHtml(FN_HELP[n][1])}</span></button>`).join('');
+  else{ const c=openCall(t); if(!c) return; const ps=FN_HELP[c.f][0].split(', ');
+    h.innerHTML=`<div class="sig"><code>${c.f}(${ps.map((x,i)=>i===Math.min(c.n,ps.length-1)? '<b>'+escHtml(x)+'</b>' : escHtml(x)).join(', ')})</code><div>${escHtml(FN_HELP[c.f][1])}</div></div>`; }
+  h.hidden=false; const r=b.getBoundingClientRect(), hh=h.offsetHeight;
+  h.style.left=Math.max(6,Math.min(r.left,innerWidth-h.offsetWidth-6))+'px';
+  h.style.top=(r.bottom+4+hh>innerHeight? r.top-hh-4 : r.bottom+4)+'px';
+}
+function takeFn(i){ const b=fnBox, n=fnList[i]; if(!b||!n) return;
+  const t=b.value.slice(0,b.selectionStart).replace(/[A-Za-z]+$/,'')+n+'(', rest=b.value.slice(b.selectionStart).replace(/^\(/,'');
+  b.value=t+rest; b.setSelectionRange(t.length,t.length); if(b!==$('fx')) $('fx').value=b.value; showFnHelp(b); }
+function wireFormulaBox(b){
+  b.addEventListener('input',()=>{ endPoint(); showFnHelp(b); });
+  b.addEventListener('click',()=>showFnHelp(b));
+  b.addEventListener('blur',()=>{ hideFnHelp(); endPoint(); });
+  b.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229||!fnList.length) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ fnSel=(fnSel+(e.key==='ArrowDown'?1:-1)+fnList.length)%fnList.length;
+      $('fnh').querySelectorAll('button').forEach((x,i)=>x.classList.toggle('on',i===fnSel)); }
+    else if(e.key==='Tab'||(e.key==='Enter'&&fnSel>=0)) takeFn(Math.max(0,fnSel));
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  },true);
+  if(!wireFormulaBox.done){ wireFormulaBox.done=1; $('fnh').addEventListener('mousedown',e=>{ e.preventDefault(); const x=e.target.closest('button'); if(x) takeFn(+x.dataset.i); }); }
+}
+
+// ==== 逆算: 目標の値にするには、もとの数字をいくつにすればよいか ====
+//   Excelのゴールシークは1セルしか動かせない。ここでは「毎月の客数」のような並びを、同じ倍率でまとめて動かせる。
+function readRef(str){ // 'B4' 'B4:M4' 'シート!B4:M4' → {si,cells}
+  const m=/^(?:'?([^'!]+)'?!)?(.+)$/.exec(String(str||'').trim()); if(!m) return null;
+  const si=m[1]? sheetIdx(m[1]) : doc.active, p=m[2].toUpperCase().replace(/\$/g,'').split(':'); if(si<0||p.length>2||p.some(x=>!parseAddr(x))) return null;
+  return {si,cells:rangeAddrs(p[0],p[1]||p[0])};
+}
+function isInput(si,a){ const c=doc.sheets[si].cells[a], raw=c&&c.v; return raw!=null&&raw!==''&&raw[0]!=='='&&!DATE_RE.test(raw)&&typeof cellValue(a,si)==='number'; }
+function collectInputs(si,a){ // 目標の式を遡って、手で入れた数字を集める
+  const seen=new Set(), out=[];
+  const walk=(k,ad)=>{ const key=k+'!'+ad; if(seen.has(key)) return; seen.add(key); const raw=(doc.sheets[k].cells[ad]||{}).v;
+    if(raw==null||raw==='') return; if(raw[0]!=='='){ if(isInput(k,ad)) out.push({si:k,a:ad}); return; }
+    let ast; try{ ast=parseFormula(raw.slice(1)); }catch(_){ return; } dig(ast,k); };
+  const dig=(nd,k)=>{ if(!nd) return;
+    if(nd.n==='ref'||nd.n==='range'){ const t=resolveSheet(nd,k); if(t>=0) (nd.n==='ref'? [nd.v.replace(/\$/g,'')] : rangeAddrs(nd.a,nd.b)).forEach(x=>walk(t,x)); return; }
+    dig(nd.a,k); dig(nd.b,k); (nd.args||[]).forEach(x=>dig(x,k)); };
+  walk(si,a); return out;
+}
+function labelNear(si,r,c){ // 左の文字 → 無ければ上の文字
+  const t=(y,x)=>{ const v=vals[si+'!'+addrOf(y,x)]; return typeof v==='string'&&v.trim()? v.trim() : ''; };
+  for(let x=c-1;x>=0;x--){ const s=t(r,x); if(s) return s; }
+  for(let y=r-1;y>=0;y--){ const s=t(y,c); if(s) return s; } return '';
+}
+function headNear(si,r,c){ for(let y=r-1;y>=0;y--){ const v=vals[si+'!'+addrOf(y,c)]; if(typeof v==='string'&&v.trim()) return v.trim(); } return ''; }
+function groupInputs(list){ // 横（無ければ縦）に続く数字は1つの項目にまとめる
+  const has=new Set(list.map(x=>x.si+'!'+x.a)), used=new Set(), out=[];
+  for(const x of list){ const p=parseAddr(x.a), k=(r,c)=>x.si+'!'+addrOf(r,c); if(used.has(k(p.r,p.c))) continue;
+    const free=(r,c)=>r>=0&&c>=0&&has.has(k(r,c))&&!used.has(k(r,c));
+    const run=(dr,dc,r,c)=>{ r=r??p.r; c=c??p.c; const o=[], wide=(y,x)=>dr&&run(0,1,y,x).length>3;   // 縦に束ねる時、横に長い行の数字は混ぜない
+      while(free(r-dr,c-dc)&&!wide(r-dr,c-dc)){ r-=dr; c-=dc; } for(;free(r,c)&&!wide(r,c);r+=dr,c+=dc) o.push(addrOf(r,c)); return o; };
+    let cells=run(0,1), down=run(1,0), vert=cells.length<2&&down.length>1; if(vert) cells=down;
+    if(!vert&&cells.length<13&&down.length>cells.length&&cells.length<4){ cells=down; vert=down.length>1; }   // 「単価・数量」と並ぶ縦の表
+    cells.forEach(a=>used.add(x.si+'!'+a)); const q=parseAddr(cells[0]);
+    const label=(vert? headNear(x.si,q.r,q.c) : labelNear(x.si,q.r,q.c))||cells[0], row=vert? -1 : q.r;
+    const mate=row<0? null : out.find(o=>o.si===x.si&&o.row===row&&o.label===label);   // 空欄で途切れた同じ行は1つにする
+    if(mate){ const all=mate.cells.concat(cells).sort((a,b)=>parseAddr(a).c-parseAddr(b).c); if(rangeAddrs(all[0],all[all.length-1]).every(a=>!/^=/.test(rawIn(x.si,a)))){ mate.cells=all; continue; } }
+    out.push({si:x.si,cells,label,row}); }
+  return out;
+}
+function withValues(lever,xs,fn){ // 一時的に数字を差し替えて計算し、必ず元へ戻す
+  const cs=doc.sheets[lever.si].cells, old=lever.cells.map(a=>cs[a]);
+  try{ lever.cells.forEach((a,i)=>{ cs[a]={...(cs[a]||{}),v:String(xs[i])}; }); vals={}; busy=new Set(); return fn(); }
+  finally{ lever.cells.forEach((a,i)=>{ if(old[i]) cs[a]=old[i]; else delete cs[a]; }); }
+}
+function leverBase(lever){ return lever.cells.map(a=>{ const v=cellValue(a,lever.si); return typeof v==='number'? v : 0; }); }
+function refOf(lever){ const a=lever.cells, s=a.length>1? a[0]+':'+a[a.length-1] : a[0]; return lever.si===doc.active? s : doc.sheets[lever.si].name+'!'+s; }
+function goalInputs(target){ // 目標を左右する数字を、効きめの大きい順に
+  const a=String(target).toUpperCase(), si=doc.active; recalc(); const now=V(a); if(typeof now!=='number') return [];
+  const out=groupInputs(collectInputs(si,a)).map(g=>{ const base=leverBase(g), up=withValues(g,base.map(x=>x*1.1),()=>cellValue(a,si));
+    recalc(); return {...g,base,effect:typeof up==='number'? up-now : 0}; });
+  recalc(); return out.filter(g=>Math.abs(g.effect)>1e-9*Math.max(1,Math.abs(now))).sort((x,y)=>Math.abs(y.effect)-Math.abs(x.effect));
+}
+function publicLever(g){ return {label:g.label,range:refOf(g),values:g.base,effectOf10pct:g.effect}; }
+function rawLike(raw,x){ // ¥・% の書き方は元のまま
+  const n=+x.toPrecision(12); if(/%\s*$/.test(raw||'')) return +(x*100).toPrecision(12)+'%'; return /¥/.test(raw||'')? (n<0?'-':'')+'¥'+Math.abs(n) : String(n); }
+function goalSeek(target,goal,change,opt){
+  opt=opt||{}; const a=String(target).toUpperCase().replace(/\$/g,''), si=doc.active, lever=typeof change==='string'? readRef(change) : change;
+  const fail=reason=>{ recalc(); return {ok:false,reason}; };
+  goal=+goal; if(!parseAddr(a)||!isFinite(goal)) return fail('目標のセルか値を読めません'); if(!lever) return fail('動かすセルを読めません');
+  recalc(); const now=V(a); if(typeof now!=='number') return fail('目標のセルが数値ではありません'); if(!/^=/.test(rawOf(a))) return fail('目標のセルには式が必要です');
+  if(lever.cells.some(c=>!isInput(lever.si,c)&&rawIn(lever.si,c)!=='')) return fail('動かすセルに、数字ではないものか式があります');
+  lever.cells=lever.cells.filter(c=>rawIn(lever.si,c)!==''||lever.cells.length===1); if(!lever.cells.length) return fail('動かすセルが空です');
+  const base=leverBase(lever), many=base.length>1; if(many&&base.every(x=>x===0)) return fail('動かす数字が全部0なので、倍率では動かせません');
+  const at=x=>many? base.map(b=>b*x) : [x], f=xs=>{ const v=withValues(lever,xs,()=>cellValue(a,si)); return typeof v==='number'&&isFinite(v)? v : NaN; }, g=x=>f(at(x))-goal;
+  const x0=many? 1 : base[0]; let hit=Math.abs(g(x0))===0? {x:x0} : null, near={x:x0,y:g(x0)}, moved=false;
+  const look=(dir,floor)=>{ let px=x0,py=g(x0), step=Math.max(Math.abs(x0)*0.01,many?0.01:0.01);
+    for(let i=0;i<90;i++){ let x=px+dir*step; step*=1.25; let last=false; if(floor!=null&&x<=floor){ x=floor; last=true; } if(Math.abs(x)>1e13) break;
+      const y=g(x); if(y===y){ if(Math.abs(y-py)>1e-12*Math.max(1,Math.abs(goal))) moved=true; if(Math.abs(y)<Math.abs(near.y)||near.y!==near.y) near={x,y};
+        if(y===0) return {x}; if(py===py&&py*y<0) return {a:px,ya:py,b:x}; } px=x; py=y; if(last) break; } return null; };
+  if(!hit){ const floor=x0>=0? 0 : null, c=[look(1,null),look(-1,floor)].filter(Boolean);
+    if(!c.length&&!many&&floor===0) { const s=look(-1,null); if(s) c.push(s); }
+    c.sort((p,q)=>Math.abs((p.x??p.a)-x0)-Math.abs((q.x??q.a)-x0)); hit=c[0]||null; }
+  if(!hit) return fail(moved? 'この項目だけを動かしても、目標には届きません' : 'この項目を動かしても、目標の値は変わりません');
+  let x=hit.x;
+  if(x==null){ let p=hit.a,q=hit.b,yp=hit.ya; for(let i=0;i<200&&Math.abs(q-p)>1e-14*Math.max(1,Math.abs(p));i++){ const m=(p+q)/2,y=g(m); if(y===0){ p=q=m; break; } if(yp*y<0) q=m; else { p=m; yp=y; } }
+    x=Math.abs(g(p))<=Math.abs(g(q))? p : q; }
+  let xs=at(x);
+  if(opt.integer){ const ok=v=>goal>=now? v>=goal-1e-9 : v<=goal+1e-9;   // 整数にした時は、目標に届く側を優先する
+    xs=[Math.round,Math.ceil,Math.floor].map(r=>{ const v=xs.map(z=>r(num15(z))), y=f(v); return {v,y,ok:ok(y),d:Math.abs(y-goal)}; }).filter(o=>o.y===o.y).sort((p,q)=>(q.ok-p.ok)||p.d-q.d)[0].v; }
+  else xs=xs.map(z=>+z.toPrecision(12));
+  const result=f(xs); recalc();
+  const exact=Math.abs(result-goal)<=1e-7*Math.max(1,Math.abs(goal)), out={ok:true,exact,target:a,goal,before:now,result,range:refOf(lever),from:base,to:xs,ratio:many? x : base[0]? xs[0]/base[0] : null,applied:false};
+  if(!exact&&!opt.integer&&Math.abs(result-goal)>1e-3*Math.max(1,Math.abs(goal-now))) out.note='式に段差があるため、ちょうどの値は作れません。いちばん近い値です';
+  if(opt.apply&&!READONLY){ pushUndo(); const cs=doc.sheets[lever.si].cells; lever.cells.forEach((c,i)=>{ cs[c]={...(cs[c]||{}),v:rawLike((cs[c]||{}).v,xs[i])}; }); commit(); out.applied=true; }
+  return out;
+}
+function rawIn(si,a){ const c=doc.sheets[si].cells[a]; return c&&c.v!=null? c.v : ''; }
+function showGoalModal(preset){
+  if(READONLY||REVIEW) return; if(editing) endEdit(true);
+  const a=preset||addrOf(cur.r,cur.c), c=cell(a), now=V(a), fm=n=>fmtNum(n,c&&c.fmt);
+  if(!c||!/^=/.test(c.v||'')||typeof now!=='number'){ // 式のセルを選んでいない時は、候補を出す
+    const list=Object.keys(sheet().cells).filter(k=>/^=/.test(rawOf(k))&&typeof V(k)==='number').map(k=>({k,p:parseAddr(k)}))
+      .filter(o=>cell(o.k).bold&&labelNear(doc.active,o.p.r,o.p.c)).sort((x,y)=>y.p.c-x.p.c||x.p.r-y.p.r); const seen=new Set(), pick=list.filter(o=>!seen.has(o.p.r)&&seen.add(o.p.r)).slice(0,8);
+    openModal(`<h3>逆算</h3><div class="note">「利益を100万円にするには、客数は何人いるか」のように、目標から逆にたどります。まず、目標にする式のセルを選んでから押してください。</div>
+      ${pick.length? '<label>この表の候補</label><div class="gs-list">'+pick.map(o=>`<label data-pick="${o.k}"><span class="nm">${escHtml(labelNear(doc.active,o.p.r,o.p.c))}${headNear(doc.active,o.p.r,o.p.c)?'（'+escHtml(headNear(doc.active,o.p.r,o.p.c))+'）':''}</span><span class="ef">${o.k}　${escHtml(displayOf(o.k))}</span></label>`).join('')+'</div>':''}
+      <div class="modal-btns"><button class="m-cancel" id="m-cancel">閉じる</button></div>`);
+    $('modal').querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>showGoalModal(el.dataset.pick)); return; }
+  const p=parseAddr(a), name=labelNear(doc.active,p.r,p.c), head=headNear(doc.active,p.r,p.c), levers=goalInputs(a), sg=n=>(n>0?'+':'')+fm(n);
+  openModal(`<h3>逆算</h3>
+    <div class="gs-row"><div><label>目標</label><div style="padding:7px 0">${escHtml(name||a)}${head&&head!==name?'（'+escHtml(head)+'）':''}　${a}<br>いま <b>${escHtml(displayOf(a))}</b></div></div>
+      <div><label for="gs-goal">めざす値</label><input id="gs-goal" inputmode="decimal" value="${c.fmt==='pct'? +(now*100).toFixed(1)+'%' : Math.round(now*100)/100}"></div></div>
+    <label>動かす数字（右は、10%増やした時の変化。効きめの大きい順）</label>
+    ${levers.length? '<div class="gs-list">'+levers.map((g,i)=>`<label><input type="radio" name="gs-l" value="${i}"${i?'':' checked'}><span class="nm">${escHtml(g.label)}<br><span class="ef">${escHtml(refOf(g))}</span></span><span class="ef">${escHtml(sg(g.effect))}</span></label>`).join('')+'</div>'
+      :'<div class="note">この式のもとになる数字（手で入れたセル）が見つかりません。式の中に直接書いた数字は動かせないので、別のセルに出してください。</div>'}
+    <label class="chk"><input type="checkbox" id="gs-int">整数にする（人数・個数など）</label>
+    <div id="gs-res"></div>
+    <div class="modal-btns"><button class="m-cancel" id="m-cancel">閉じる</button><button id="gs-apply" hidden>表に入れる</button><button class="m-save" id="m-go"${levers.length?'':' disabled'}>計算する</button></div>`);
+  const sel=()=>levers[+($('modal').querySelector('[name=gs-l]:checked')||{}).value], res=$('gs-res'), ap=$('gs-apply');
+  const reset=()=>{ res.innerHTML=''; ap.hidden=true; }, sync=()=>{ const g=sel(); if(g) $('gs-int').checked=g.base.every(Number.isInteger)&&g.base.every(x=>Math.abs(x)<1e4); reset(); };
+  const goalOf=()=>{ const t=$('gs-goal').value.normalize('NFKC').replace(/[,¥円\s]/g,''), m=/^(-?[\d.]+)(万|億|%)?$/.exec(t); return m&&m[1]!==''? +m[1]*({万:1e4,億:1e8,'%':0.01}[m[2]]||1) : NaN; };
+  const run=apply=>{ const g=sel(), goal=goalOf(); if(!g) return; if(!isFinite(goal)){ res.innerHTML='<div class="gs-out">めざす値を数字で入れてください（100万 や 15% も使えます）</div>'; return; }
+    const o=goalSeek(a,goal,{si:g.si,cells:g.cells.slice()},{integer:$('gs-int').checked,apply});
+    if(!o.ok){ res.innerHTML=`<div class="gs-out">${escHtml(o.reason)}</div>`; ap.hidden=true; return; }
+    if(apply){ closeModal(); toast('表に入れました（⌘Zで戻せます）'); return; }
+    const gc=doc.sheets[g.si].cells[g.cells[0]], n=x=>fmtNum(+x.toPrecision(6),gc&&gc.fmt||(/%\s*$/.test(gc&&gc.v||'')?'pct':'num')), rg=v=>{ const lo=Math.min(...v),hi=Math.max(...v); return lo===hi? n(lo) : n(lo)+'〜'+n(hi); };
+    res.innerHTML=`<div class="gs-out">${escHtml(g.label)}を <b>${escHtml(rg(o.to))}</b> に（いま ${escHtml(rg(o.from))}${o.ratio!=null?'・'+(+o.ratio.toFixed(2))+'倍':''}）<br>${escHtml(name||a)}は ${escHtml(fm(o.result))} になります${o.note?'<br>'+escHtml(o.note):''}</div>`; ap.hidden=false; };
+  $('modal').querySelectorAll('[name=gs-l]').forEach(x=>x.onchange=sync); $('gs-goal').oninput=reset; $('gs-int').onchange=reset; sync();
+  $('m-go').onclick=()=>run(false); ap.onclick=()=>run(true);
+  $('gs-goal').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!(e.isComposing||e.keyCode===229)){ e.preventDefault(); run(false); } }); $('gs-goal').focus(); $('gs-goal').select();
+}
+
+// ==== グラフ: 見た目は SlideKit と同じ部品で描く。スライドにすると PowerPoint のグラフになる ====
+const TOTAL_RE=/(合計|小計|総計|^計$|^total$)/i;
+function buildChartSpec(type,names,title,labels){ // names=出す系列（省略は自動）
+  const d=buildChartData(); let ser=d.series;
+  if(names) ser=ser.filter(s=>names.indexOf(s.name)>=0);
+  else if(ser.length>5){ const b=ser.filter(s=>s.bold); ser=(b.length? b : ser).slice(0,4); }   // 多い表は太字の行（合計や利益）だけ
+  const spec={type:type||'column',unit:d.unit||(ser.length&&ser.every(s=>s.yen)?'円':''),categories:d.labels.map(String),series:ser.map(s=>({name:s.name,values:s.values}))};
+  if(type==='pie'&&!names&&ser.length>1){ const q=d.series.filter(s=>!TOTAL_RE.test(s.name)); if(q.length) ser=q; }   // 内訳と合計を足すと二重になる
+  if(title) spec.title=title;
+  if(labels===false||(labels==null&&type==='line'&&ser.length>1)) spec.labels=false;
+  if(spec.type==='pie'){ const one=ser.length===1, it=(one? d.labels.map((l,i)=>[String(l),ser[0].values[i]]) : ser.map(s=>[s.name,s.values.reduce((x,y)=>x+y,0)])).filter(x=>x[1]>0);
+    spec.categories=it.map(x=>x[0]); spec.series=[{name:one? ser[0].name : '合計',values:it.map(x=>Math.round(x[1]*100)/100)}]; }
+  if(!spec.unit) delete spec.unit; return spec;
+}
+function buildChartSlideHtml(spec){
+  const s={...spec}, t=s.title||doc.name; delete s.title;
+  return slidePage(`<div data-x="64" data-y="116" data-w="1152" data-h="540" data-font-size="16" data-chart="${escHtml(JSON.stringify(s))}" style="position:absolute;left:64px;top:116px;width:1152px;height:540px"></div>`,t);
+}
+function loadChartLib(){ return window.SlideKitChart? Promise.resolve() : new Promise((ok,ng)=>{ const s=document.createElement('script'); s.src='../SlideKit/slidekit-chart.js'; s.onload=ok; s.onerror=()=>ng(new Error('SlideKitのフォルダが見つからず、グラフを描けません')); document.head.appendChild(s); }); }
+function svgFile(el,title){ const s=el.querySelector('svg').cloneNode(true), w=+s.getAttribute('width'), h=+s.getAttribute('height');
+  if(title){ s.setAttribute('height',h+40); s.setAttribute('viewBox',`0 -40 ${w} ${h+40}`); const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    for(const [k,v] of Object.entries({x:w/2,y:-16,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:'#183251'})) t.setAttribute(k,v); t.textContent=title; s.prepend(t); }
+  s.style.fontFamily="'Hiragino Sans','Yu Gothic','Noto Sans JP',sans-serif"; return new XMLSerializer().serializeToString(s); }
+function showChartModal(){
+  if(READONLY||REVIEW) return; if(editing) endEdit(true);
+  const d=buildChartData(); if(!d.series.length||!d.labels.length){ toast('数字の入った範囲を選んでから押してください'); return; }
+  const T={column:'縦棒',stacked:'積み上げ',line:'折れ線',bar:'横棒',pie:'円'}, on=new Set(buildChartSpec('column').series.map(s=>s.name)); let type=d.labels.length>6? 'line' : 'column', spec=null;
+  openModal(`<h3>グラフ</h3><div class="ch-types">${Object.keys(T).map(k=>`<button type="button" class="fbtn" data-t="${k}">${T[k]}</button>`).join('')}</div>
+    <input id="ch-title" aria-label="グラフの題" value="${escHtml(doc.name)}"><div class="ch-sers">${d.series.map((s,i)=>`<label><input type="checkbox" data-s="${i}"${on.has(s.name)?' checked':''}>${escHtml(s.name)}</label>`).join('')}</div>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="ch-lab"${type==='line'&&on.size>1?'':' checked'}>数値を出す</label>
+    <div id="chart-host"><div id="chart-view" data-font-size="14"></div></div>
+    <div class="modal-btns"><button class="m-cancel" id="m-cancel">閉じる</button><button id="ch-svg">SVG</button><button id="ch-png">画像（PNG）</button><button class="m-save" id="ch-slide">スライドにする</button></div>
+    <div class="note" style="text-align:right">スライドはSlideKitで編集でき、PowerPointでも数値を直せるグラフになります</div>`,true);
+  const draw=()=>{ const v=$('chart-view'); if(!v) return; const names=[...$('modal').querySelectorAll('[data-s]:checked')].map(x=>d.series[+x.dataset.s].name);
+    $('modal').querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===type));
+    spec=names.length? buildChartSpec(type,names,$('ch-title').value.trim(),$('ch-lab').checked) : null; ['ch-svg','ch-png','ch-slide'].forEach(i=>$(i).disabled=!spec);
+    if(!spec){ v.textContent=''; return; } v.setAttribute('data-chart',JSON.stringify(spec)); window.SlideKitChart.render(v); };
+  $('modal').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ type=b.dataset.t;
+    if(type==='pie'||type==='stacked'){ const q=[...$('modal').querySelectorAll('[data-s]:checked')], parts=q.filter(x=>!TOTAL_RE.test(d.series[+x.dataset.s].name)); if(parts.length) q.forEach(x=>x.checked=parts.includes(x)); }   // 内訳に合計を混ぜない
+    draw(); }); $('modal').querySelectorAll('[data-s]').forEach(b=>b.onchange=draw); $('ch-title').oninput=draw; $('ch-lab').onchange=draw;
+  const name=()=>($('ch-title').value.trim()||doc.name)+'-グラフ';
+  $('ch-slide').onclick=()=>{ download(name()+'.html',buildChartSlideHtml(spec),'text/html'); closeModal(); };
+  $('ch-svg').onclick=()=>download(name()+'.svg',svgFile($('chart-view'),$('ch-title').value.trim()),'image/svg+xml');
+  $('ch-png').onclick=()=>{ const v=$('chart-view'), n=name(), w=v.offsetWidth, t=$('ch-title').value.trim(), h=v.offsetHeight+(t?40:0), im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=w*2; c.height=h*2; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height); c.toBlob(b=>download(n+'.png',b,'image/png')); };
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgFile(v,t)); };
+  loadChartLib().then(draw,e=>{ closeModal(); toast(e.message); });
+}
 
 // ==== コンテキストメニュー（行/列操作） ====
 function showCtx(x,y,items){
@@ -1952,6 +2307,7 @@ function refreshFilterHeads(){ // 見出しの▽だけ描き直す（全セル�
   }
 }
 function afterFilterChange(structural){
+  if(usesSubtotal()){ recalc(); structural=true; }
   if(structural) refreshCells(); else refreshFilterHeads();
   applyFilterView();   // 行の表示・非表示
   if(REVIEW) autosave(); else markDirty();
@@ -2140,6 +2496,7 @@ function wireEvents(){
       e.preventDefault(); e.stopPropagation(); return; }
     const td=e.target.closest('td');
     if(td){ const p=tdPos(td); if(!p)return;
+      if(pointAt(p,false)){ pointDrag=true; e.preventDefault(); return; }   // 式の途中ならセル番地を入れる
       if(editing) endEdit(true);
       if(e.shiftKey){ if(!selA)selA={...cur}; cur=p; } else { selA=null; cur=p; }
       dragSel=true; paintSel(); e.preventDefault(); focusGrid(); return; }
@@ -2162,12 +2519,14 @@ function wireEvents(){
         .forEach(th=>{ th.style.width=w+'px'; th.style.minWidth=w+'px'; });
       applyNumClip(gripDrag.c);   // C2: 幅が変わったその列の数だけ ### を付け外し（2026-11-15）
       return; }
+    if(pointDrag){ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('td'), q=t&&tdPos(t); if(q) pointAt(q,true); return; }
     if(!dragSel) return;
     const td=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('td');
     if(td&&td.id.startsWith('c-')){ const p=tdPos(td);
       if(p&&(p.r!==cur.r||p.c!==cur.c)){ if(!selA)selA={...cur}; cur=p; paintSel(); } }
   });
   window.addEventListener('mouseup',e=>{
+    pointDrag=false;
     if(fillDrag){ const t=fillTarget(e); $('fill-box').style.display='none';
       if(t&&t.count>0) performFill(fillDrag.base,t.dir,t.count,e.altKey);
       fillDrag=null; return; }
@@ -2211,8 +2570,10 @@ function wireEvents(){
       for(let r=s.r1;r<=s.r2;r++) for(let c=s.c1;c<=s.c2;c++) setRaw(addrOf(r,c),'');
       commit(); return; }
     if(e.key==='Escape'){ selA=null; paintSel(); return; }
-    if(e.key.length===1&&!e.altKey){ startEdit(e.key); }
+    if(e.isComposing||e.keyCode===229){ startEdit(''); return; }   // 日本語入力: 1文字目も変換に渡す
+    if(e.key.length===1&&!e.altKey){ e.preventDefault(); startEdit(e.key); showFnHelp(ed()); }   // 止めないと1文字目が二重に入る
   });
+  for(const b of [ed(),$('fx')]) wireFormulaBox(b);
   // セル編集
   ed().addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!(e.isComposing||e.keyCode===229)){ e.preventDefault(); endEdit(true,'down'); }
@@ -2264,6 +2625,8 @@ function wireEvents(){
   $('fflt').onclick=toggleFilter;
   $('fcond').onclick=showCondModal;
   $('fpivot').onclick=showPivotModal;
+  $('fgoal').onclick=()=>showGoalModal();
+  $('fchart').onclick=showChartModal;
   $('frowa').onclick=()=>{ pushUndo(); sheet().rows+=10; buildGrid(); markDirty(); };
   $('fcola').onclick=()=>{ pushUndo(); sheet().cols+=4; buildGrid(); markDirty(); };
   // ヘッダー
@@ -2717,6 +3080,7 @@ window.CalcKit={
     const f=sheet().filter; if(!f) return false;
     const c=typeof col==='string'? colIndex(col.toUpperCase()) : col;
     if(values==null) delete f.sel[String(c)]; else f.sel[String(c)]=values.map(String);
+    if(usesSubtotal()) recalc();
     refreshCells(); applyFilterView();
     return true;
   },
@@ -2727,6 +3091,10 @@ window.CalcKit={
   setOpts(list){ setOpts(list); },
   copySel(){ copySel(null); }, pasteText(t){ pasteAt(t); },
   buildCSV,buildSlideHtml,buildChartData,buildPieData,
+  buildChartSpec,buildChartSlideHtml,
+  inputsOf(target){ return goalInputs(target).map(publicLever); },
+  goalSeek,
+  get functions(){ return [...CK_FUNCS].sort(); },
   loadTemplate,usedRange,
   addCondRule,removeCondRule,clearCondRules,
   get condRules(){ return sheet().condfmt||[]; },

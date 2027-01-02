@@ -34,7 +34,17 @@ CK_FUNCS = {
     'RIGHT', 'MID', 'UPPER', 'LOWER', 'TRIM', 'CONCATENATE', 'CONCAT', 'VALUE',
     'TEXT', 'IFERROR', 'IFS', 'AND', 'OR', 'SUMIFS', 'COUNTIFS', 'AVERAGEIF',
     'INDEX', 'MATCH', 'SUMPRODUCT', 'RANK',
+    # 2027-01-02
+    'MEDIAN', 'STDEV', 'STDEVP', 'STDEV.S', 'STDEV.P', 'VAR', 'VARP', 'VAR.S', 'VAR.P', 'COUNTBLANK',
+    'TRUNC', 'MROUND', 'EXP', 'LN', 'LOG', 'SIGN', 'PI', 'ISNA', 'ISERR', 'NA', 'SUBSTITUTE', 'REPLACE',
+    'FIND', 'SEARCH', 'REPT', 'PMT', 'FV', 'PV', 'IPMT', 'PPMT', 'NPER', 'RATE', 'NPV', 'IRR', 'IFNA',
+    'CHOOSE', 'SWITCH', 'ROW', 'COLUMN', 'ROWS', 'COLUMNS', 'LARGE', 'SMALL', 'PERCENTILE', 'QUARTILE',
+    'PERCENTILE.INC', 'QUARTILE.INC', 'RANK.EQ', 'MAXIFS', 'MINIFS', 'AVERAGEIFS', 'TEXTJOIN', 'XLOOKUP', 'SUBTOTAL',
 }
+# 新しい関数は、ファイルの中では _xlfn. を付けないと Excel が #NAME? にする（calc.js の xlsxFormula と同じ一覧）
+XLFN_RE = re.compile(r'("(?:[^"]|"")*"|\'[^\']*\'!)|(?<![\w.])(IFS|CONCAT|DAYS|XLOOKUP|TEXTJOIN|MAXIFS|MINIFS|SWITCH|IFNA|STDEV\.[SP]|VAR\.[SP]|RANK\.EQ|PERCENTILE\.INC|QUARTILE\.INC)(?=\s*\()', re.I)
+def excel_formula(raw):
+    return XLFN_RE.sub(lambda m: m.group(1) or '_xlfn.' + m.group(2).upper(), raw)
 FUNC_RE = re.compile(r'[A-Za-z][A-Za-z0-9_.]*(?=\s*\()')
 
 def formula_issue(formula):
@@ -176,7 +186,7 @@ def convert(doc, out_path):
                 cell.value = "'" + raw
                 broken.append((f'{label}!{addr}', bad, raw))
             else:
-                cell.value = value
+                cell.value = excel_formula(value) if isinstance(value, str) and raw.startswith('=') else value
                 if fmt == 'pct' and not raw.startswith('='):
                     cell.number_format = pct_format(value)
                 elif fmt in FMT:
@@ -275,6 +285,7 @@ def selftest():
     assert ws3['A2'].value == "'=1+" and ws3['A3'].value == "'=UNKNOWNFN(1)", (ws3['A2'].value, ws3['A3'].value)
     assert ws3['B1'].value == '=SUM(A1:A2)' and ws3['B2'].value == '=工数!E5/2', ('正しい式は生きたまま', ws3['B1'].value, ws3['B2'].value)
     os.remove(bout)
+    assert excel_formula('=XLOOKUP(A1,"IFS(",B:B)+SUMIFS(A1,B1,1)+IFS(1,2)') == '=_xlfn.XLOOKUP(A1,"IFS(",B:B)+SUMIFS(A1,B1,1)+_xlfn.IFS(1,2)'
     print('CALC2XLSX_OK（式・シート間参照・¥/%数値化・日付・書式・プルダウン・列幅・validate検査・壊れ式を文字に落とす）')
 
 if __name__ == '__main__':

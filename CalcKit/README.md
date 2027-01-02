@@ -21,19 +21,29 @@ Shift+クリックで別名保存。保存先選択に未対応のブラウザ�
   →見出し行の各セルに `▽` が付く。範囲は選択範囲（単一セルなら周辺の連続データ塊）の先頭行を見出しとする。
   `▽` を押すとその列のパネル：昇順/降順・値の検索・値ごとのチェック（件数つき・`（空白）`あり）・
   この列の絞り込みを消す・フィルタを外す。**絞り込みは行を隠すだけで値・式は触らない**
-  （合計などの式は隠れた行も含めた全体の値のまま。Excelの SUBTOTAL 相当はしない）。
+  （SUM などは隠れた行も含めた全体の値のまま。見えている行だけを集計する時は `=SUBTOTAL(9,範囲)`）。
   隠れた行は矢印キーで飛ばす。絞り込み中は列ヘッダに色が付き、下のバーに「絞り込み N行を非表示」。
   状態は `sheet.filter = {r, r2, c1, c2, sel:{"列": [表示する値...]}}` として `.calc.json` に残るので、
   Kiroが生成する表に最初から仕込める。`readonly=1` / `review=1` の閲覧でも絞り込みは使える（並べ替えは編集時のみ）。
   Excel書き出し時は同じ範囲にオートフィルタが付く（絞り込み状態は持ち越さない）
+- **逆算**: 「利益を500万円にするには、客数は何人いるか」を求める。式のセルを選んで「逆算」を押すと、
+  その値を左右する数字が、効きめの大きい順に並ぶ（10%増やした時の変化つき）。1つ選んで計算し、よければ表に入れる。
+  12か月の客数のような並びは、全部を同じ倍率で動かす。式の中に直接書いた数字（850など）は動かせない
+- **グラフ**: 範囲を選んで「グラフ」。縦棒・積み上げ・折れ線・横棒・円。SVG・PNGのほか、スライドにすると
+  PowerPointでも数値を直せるグラフになる（描画は `SlideKit/slidekit-chart.js`）。表の中には残らないので、数字を変えたら作り直す
+- **式の入力**: `=su` まで打つと関数の候補が出る（Tabで決定）。式の途中で別のセルをクリックかドラッグすると番地が入る
 - **式**: `=B4*40*D4*C4*E4` のようなセル参照・四則・比較・`&`連結・`%`・`$A$1`絶対参照。
-  関数（62）: SUM / AVERAGE / MIN / MAX / COUNT / COUNTA / PRODUCT / SUMPRODUCT /
+  関数（120あまり）: SUM / AVERAGE / MIN / MAX / COUNT / COUNTA / PRODUCT / SUMPRODUCT /
   IF / IFS / IFERROR / AND / OR / NOT / SUMIF / COUNTIF / SUMIFS / COUNTIFS / AVERAGEIF /
   ROUND / ROUNDUP / ROUNDDOWN / CEILING / FLOOR / ABS / INT / MOD / POWER / SQRT / RANK /
   VLOOKUP / HLOOKUP / INDEX / MATCH /
   DATE / TODAY / YEAR / MONTH / DAY / EOMONTH / EDATE / DAYS / WEEKDAY / NETWORKDAYS（土日のみ除く・祝日引数なし）/
   LEN / LEFT / RIGHT / MID / UPPER / LOWER / TRIM / CONCATENATE / CONCAT / TEXT（0・0.00・#,##0・0%・yyyy-mm-dd・yyyy/m/d）/ VALUE /
-  ISBLANK / ISNUMBER / ISTEXT / ISERROR / TRUE / FALSE
+  ISBLANK / ISNUMBER / ISTEXT / ISERROR / TRUE / FALSE /
+  XLOOKUP / SWITCH / CHOOSE / IFNA / MAXIFS / MINIFS / AVERAGEIFS / SUBTOTAL / COUNTBLANK /
+  PMT / IPMT / PPMT / NPER / RATE / PV / FV / NPV / IRR /
+  MEDIAN / STDEV / VAR / LARGE / SMALL / PERCENTILE / QUARTILE / MROUND / TRUNC / EXP / LN / LOG / SIGN / PI /
+  TEXTJOIN / SUBSTITUTE / REPLACE / FIND / SEARCH / REPT / ROW / COLUMN / ROWS / COLUMNS
   （SUMIF系の条件は `>=5`・日付・`東*` `?` のワイルドカードに対応。大文字小文字は区別しない。
   計算の順と端数処理はExcelに合わせる: `2^3^2`=64・`ROUND(-2.5,0)`=-3・比較は有効15桁。
   evalは使わない自前パーサ。#DIV/0! #REF! #CYCLE! #NAME? #N/A #VALUE! を検出。
@@ -94,6 +104,9 @@ filter: `{r, r2, c1, c2, sel}`＝見出し行のフィルタ。旧形式の単�
 buildChartData/loadTemplate 等・check.py参照）。
 フィルタ系API: `addFilter([range])` / `clearFilter()` / `filterCol(列, [表示する値]|null)` /
 `filterValues(列)`（値と件数）/ `visibleRows()`（1始まりの行番号）/ `filter`（現在の設定）/ `sort(列,昇順)`。
+
+逆算: `inputsOf('N21')`（左右する数字の一覧）/ `goalSeek('N21', 5000000, 'B4:M4', {integer:true, apply:true})`。
+グラフ: `buildChartSpec('line')` / `buildChartSlideHtml(spec)`。
 
 ## 検証
 

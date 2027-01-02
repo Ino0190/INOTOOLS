@@ -11,6 +11,7 @@
   calckit_write(path, doc)               … 控えを取ってから書く（Chrome 不要）
   calckit_import_xlsx(xlsx_path, out?)   … .xlsx を .calc.json にする（Chrome）
   calckit_values(path, sheet?, range?)   … 計算済みの値を返す（Chrome・readonly 埋め込み）
+  calckit_goal_seek(path, target, goal?, change?) … 目標の値からの逆算（2027-01-02。Chrome・書き込まない）
   calckit_to_xlsx(path, out?)            … 式ごと .xlsx に（CalcKit/calc_to_xlsx.py）
   calckit_to_pptx(path, sheet?, range?, title?, out?) … SlideKit 形式の PPTX に（buildSlideHtml→html_to_pptx.py）
 """
@@ -99,6 +100,18 @@ def register(mcp):
         return _read_values(_files.read_json(path), sheet, range)
 
     @mcp.tool()
+    def calckit_goal_seek(path: str, target: str, goal: float | None = None, change: str = "",
+                          sheet: str = "", integer: bool = False) -> dict:
+        """目標の値にするには、もとの数字をいくつにすればよいかを求める（ファイルは書き換えない）。
+        target=式のセル（'N21'）、goal=めざす値、change=動かすセルか範囲（'B4:M4'。範囲は全部を同じ倍率で動かす）。
+        goal か change を省くと、目標を左右する数字の一覧を効きめ順に返す（effectOf10pct＝10%増やした時の目標の変化）。まずこれで候補を見る。
+        integer=True は整数に丸め、目標に届く側を選ぶ。sheet 省略は active。
+        返り: {inputs:[{label,range,values,effectOf10pct}]} または {ok,exact,before,result,range,from,to,ratio}／届かない時は {ok:false,reason}。"""
+        doc = _files.read_json(path)
+        body = _GOAL_BODY.replace("__A__", json.dumps([target, goal, change, {"integer": integer}], ensure_ascii=False))
+        return _call_view(doc, sheet, "", body)
+
+    @mcp.tool()
     def calckit_to_xlsx(path: str, out_path: str = "") -> dict:
         """.calc.json を式ごと .xlsx にする（CalcKit/calc_to_xlsx.py を openpyxl 入りの python3 で呼ぶ）。
         式（SUM/IF/VLOOKUP・シート間参照）は生きた式のまま、¥/%/日付書式・太字・揃え・プルダウン・列幅も入る。
@@ -184,6 +197,16 @@ for(var r=rg.r1;r<=rg.r2;r++){
 }
 return JSON.stringify({name:window.CalcKit.doc.name, sheet:names[window.CalcKit.activeSheet],
   rows:(rg.r2-rg.r1+1), cols:(rg.c2-rg.c1+1), cells:cells, errors:errors});
+"""
+
+# 逆算。readonly でも動く（数字を一時的に差し替えて計算し、元へ戻すだけ）
+_GOAL_BODY = r"""
+try{ window.CalcKit.loadDocument(doc); }catch(e){ return JSON.stringify({__err:'load:'+String(e&&e.message||e)}); }
+var names=window.CalcKit.sheetNames();
+if(want){ var si=names.indexOf(want); if(si<0) return JSON.stringify({__err:'no-sheet',names:names}); window.CalcKit.switchSheet(si); }
+var A=__A__;
+if(A[1]===null||!A[2]) return JSON.stringify({target:A[0],value:window.CalcKit.val(A[0]),inputs:window.CalcKit.inputsOf(A[0])});
+return JSON.stringify(window.CalcKit.goalSeek(A[0],A[1],A[2],A[3]));
 """
 
 # ブラウザ側で選択範囲の SlideKit HTML を作る本体。

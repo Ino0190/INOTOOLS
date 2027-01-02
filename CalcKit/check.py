@@ -857,6 +857,37 @@ def excel_compat():
         bad = {f: (got.get(f), w) for f, w in want.items() if got.get(f) != w}
         assert not bad, f"Excelと違う（式: 今の値, Excelの値）: {bad}"
         print(f"OK Excelと同じ答え {len(want)}式")
+        # 2027-01-02 の追加関数。お金の関数の答えは LibreOffice で同じ式を計算した値
+        want2 = {"=PMT(0.025/12,60,3000000)": -53242.0848, "=IPMT(0.025/12,3,60,3000000)": -6053.9957, "=NPER(0.01,-100,1000)": 10.5886,
+                 "=FV(0.03,10,-100,-1000)": 2490.3043, "=MEDIAN(1,2,9,4)": 3, '=SUBSTITUTE("a-b-c","-","+",2)': "a-b+c", '=TEXTJOIN("/",1,"a","","b")': "a/b",
+                 '=SWITCH(3,1,"x",3,"y")': "y", "=LARGE(C1:C3,2)": 20, '=XLOOKUP(20,C1:C3,D1:D3)': "b", '=XLOOKUP(25,C1:C3,D1:D3,"無")': "無",
+                 '=XLOOKUP(25,C1:C3,D1:D3,"無",-1)': "b", '="言""葉"': '言"葉', "=IF(1>0,,9)": 0, "=MROUND(13,5)": 15}
+        g2 = ev(sock, "(function(fs){var K=window.CalcKit,o={};fs.forEach(function(f){K.loadDocument({name:'t',active:0,sheets:[{name:'S',rows:20,cols:6,cells:"
+                      "{C1:{v:'10'},C2:{v:'20'},C3:{v:'30'},D1:{v:'a'},D2:{v:'b'},D3:{v:'c'},B1:{v:f}}}]});var r=K.val('B1');o[f]=r&&r.e?r.e:r;});return o;})("
+                      + json.dumps(list(want2), ensure_ascii=False) + ")")
+        bad = {f: (g2.get(f), w) for f, w in want2.items() if not (abs(g2[f] - w) < 1e-3 if isinstance(w, (int, float)) and isinstance(g2.get(f), (int, float)) else g2.get(f) == w)}
+        assert not bad, f"追加関数: {bad}"
+        print(f"OK 追加関数 {len(want2)}式")
+        # 逆算: 求めた値を入れると目標になる・試算で表を変えない・届かない時は理由を返す・1回で戻せる
+        gs = ev(sock, "(function(){var K=window.CalcKit;K.loadTemplate('pl');var a=JSON.stringify(K.doc),t=K.inputsOf('N21')[0],"
+                      "x=K.goalSeek('N21',5000000,'B4:M4'),same=a===JSON.stringify(K.doc),no=K.goalSeek('N21',-99999999,'B4:M4'),"
+                      "y=K.goalSeek('N21',5000000,'B4:M4',{integer:1,apply:1}),v=K.val('N21'),b4=K.getRaw('B4');K.undo();"
+                      "return {top:t.label,x:x.result,same:same,no:no.ok,y:y.result,v:v,b4:b4,back:K.getRaw('B4')};})()")
+        assert gs["top"].startswith("来客数") and abs(gs["x"] - 5e6) < 1 and gs["same"] and gs["no"] is False, f"逆算: {gs}"
+        assert gs["y"] == gs["v"] >= 5e6 and gs["b4"] == "43" and gs["back"] == "35", f"逆算の適用: {gs}"
+        print(f"OK 逆算 利益500万→来客数43人〜（利益¥{gs['v']:,.0f}）・試算で表は変わらず・⌘Zで戻る")
+        # 絞り込みに合わせた集計
+        su = ev(sock, "(function(){var K=window.CalcKit;K.loadDocument({name:'t',active:0,sheets:[{name:'S',rows:20,cols:6,cells:{A1:{v:'店'},B1:{v:'額'},A2:{v:'東'},B2:{v:'10'},"
+                      "A3:{v:'西'},B3:{v:'20'},A4:{v:'東'},B4:{v:'30'},D1:{v:'=SUBTOTAL(9,B2:B4)'}}}]});K.addFilter({r1:0,c1:0,r2:3,c2:1});var o=[K.val('D1')];"
+                      "K.filterCol('A',['東']);o.push(K.val('D1'));K.filterCol('A',null);o.push(K.val('D1'));return o;})()")
+        assert su == [60, 40, 60], f"SUBTOTAL: {su}"
+        # 直接打った1文字目が二重に入らない
+        ev(sock, "window.CalcKit.select('E5')")
+        for kind in ("keyDown", "keyUp"):
+            call(sock, "Input.dispatchKeyEvent", {"type": kind, "key": "a", "code": "KeyA", "text": "a" if kind == "keyDown" else "", "windowsVirtualKeyCode": 65})
+        assert ev(sock, "document.getElementById('cell-ed').value") == "a", "1文字目が二重に入る"
+        print("OK SUBTOTAL 絞り込みで 60→40→60・直接入力の1文字目")
+        ev(sock, "document.getElementById('cell-ed').blur()")
         # xlsx取り込み: 計算できる関数は式のまま残る。残せない式の数は表示に出る
         im = ev(sock, "(function(){var K=window.CalcKit,X=window.XLSX,wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([[3],[4]]);"
                       "[['B1','IFERROR(A1/A2,0)',0.75],['B2','INDEX(A1:A2,2)',4],['B3','SUMIFS(A1:A2,A1:A2,\">3\")',4],['B4','XIRR(A1:A2,A1:A2)',9]]"

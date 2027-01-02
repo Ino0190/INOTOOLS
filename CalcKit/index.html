@@ -22,12 +22,12 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .hbtn:hover{border-color:var(--accent);color:var(--accent)}
 #bsave.dirty{background:rgba(231,76,60,.25)!important;border-color:#E74C3C!important;color:#E74C3C!important}
 /* 数式バー＋書式ツールバー */
-.fxbar{position:fixed;top:48px;left:0;right:0;z-index:100;height:42px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 14px}
-#fx-addr{width:76px;text-align:center;font-size:14px;border:1px solid var(--border);border-radius:6px;padding:5px 4px;color:var(--muted);background:#fff;font-family:ui-monospace,Menlo,monospace}
-#fx{flex:1;font-size:15px;border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-family:ui-monospace,Menlo,monospace;color:var(--text)}
+.fxbar{position:fixed;top:48px;left:0;right:0;z-index:100;height:42px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#fx-addr{flex:none;width:76px;text-align:center;font-size:14px;border:1px solid var(--border);border-radius:6px;padding:5px 4px;color:var(--muted);background:#fff;font-family:ui-monospace,Menlo,monospace}
+#fx{flex:1 0 180px;min-width:0;font-size:15px;border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-family:ui-monospace,Menlo,monospace;color:var(--text)}
 #fx:focus{outline:none;border-color:var(--accent)}
 .sep{width:1px;height:20px;background:var(--border);margin:0 4px;flex:none}
-.fbtn{background:#fff;border:1px solid var(--border);color:var(--muted);min-width:34px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;white-space:nowrap}
+.fbtn{background:#fff;border:1px solid var(--border);color:var(--muted);flex:none;min-width:34px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;white-space:nowrap}
 .fbtn:hover{border-color:var(--accent);color:var(--accent)}
 /* グリッド */
 #grid-wrap{position:fixed;top:90px;left:0;right:0;bottom:36px;overflow:auto;background:#fff}
@@ -141,6 +141,36 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .m-cancel{background:transparent;color:var(--muted)}
 /* グラフモーダルは広め */
 .modal.wide{width:860px}
+/* 式の入力: 関数の候補と引数の説明 */
+#fnh{position:fixed;z-index:520;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.15);padding:4px 0;font-size:14px;width:min(430px,94vw)}
+#fnh[hidden]{display:none}
+#fnh button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:none;padding:6px 12px;font:inherit;color:var(--text);cursor:pointer}
+#fnh button b{min-width:104px;font-family:ui-monospace,Menlo,monospace}
+#fnh button span{color:var(--muted)}
+#fnh button.on,#fnh button:hover{background:rgba(43,108,176,.1)}
+#fnh .sig{padding:6px 12px;line-height:1.5}
+#fnh .sig code{font-family:ui-monospace,Menlo,monospace}
+#fnh .sig code b{color:var(--accent)}
+#fnh .sig div{color:var(--muted);font-size:13px}
+/* 逆算・グラフ */
+.modal .gs-row{display:flex;gap:10px;align-items:end}
+.modal .gs-row>div{flex:1;min-width:0}
+.modal .gs-list{max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-top:4px}
+.modal .gs-list label{display:flex;gap:8px;align-items:center;margin:0;padding:8px 10px;color:var(--text);cursor:pointer;border-bottom:1px solid var(--border)}
+.modal .gs-list label:last-child{border-bottom:none}
+.modal .gs-list label:has(input:checked){background:rgba(43,108,176,.1)}
+.modal .gs-list .nm{flex:1;min-width:0}
+.modal .gs-list .ef{color:var(--muted);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.modal input[type=radio],.modal input[type=checkbox]{width:auto;flex:none}
+.modal label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin-top:12px}
+.modal .gs-out{margin-top:14px;padding:12px 14px;border-radius:8px;background:#eef3f8;font-size:15px;line-height:1.7}
+.modal .gs-out b{font-size:18px}
+.modal .ch-types{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.modal .ch-types button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.modal .ch-sers{display:flex;gap:4px 14px;flex-wrap:wrap;max-height:84px;overflow:auto;margin-top:8px}
+.modal .ch-sers label{display:flex;gap:6px;align-items:center;margin:0;color:var(--text)}
+#chart-view{height:360px;max-width:100%;overflow:hidden}
+#chart-view>:not(svg){display:none!important}
 #chart-host{margin-top:10px;min-height:300px}
 /* コンテキストメニュー */
 #ctx{position:fixed;z-index:500;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.15);display:none;min-width:190px;padding:4px 0}
@@ -173,6 +203,8 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
     <option value="cost">工数計算（レベル別単価）</option>
     <option value="pl">収支計算（月次PL）</option>
   </select>
+  <button class="hbtn" id="fgoal" title="目標の値から、客数や単価などをいくつにすればよいかを求める">逆算</button>
+  <button class="hbtn" id="fchart" title="選んだ範囲をグラフにする。スライドや画像に書き出せる">グラフ</button>
   <button class="hbtn" id="bopen">開く</button>
   <button class="hbtn" id="bcsv">CSV</button>
   <button class="hbtn" id="bxls" aria-haspopup="dialog" aria-controls="excelExport">Excel…</button>
@@ -243,11 +275,12 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
   <button class="fp-b" id="fp-clear">この列の絞り込みを消す</button>
   <button class="fp-b" id="fp-off">フィルタを外す</button>
 </div>
+<div id="fnh" hidden></div>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <!-- 公開版の印（任意）。あれば、入っていないキットのボタンを隠す -->
 <script src="../kits-public.js"></script>
 <!-- .xlsx 読み込み用（SheetJS 0.20.3・同梱・CDNなし・file://で動く） -->
 <script src="xlsx.full.min.js"></script>
-<script src="calc.js?v=20270102-1"></script>
+<script src="calc.js?v=20270102-2"></script>
 </body>
 </html>
