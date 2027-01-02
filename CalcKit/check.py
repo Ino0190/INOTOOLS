@@ -905,6 +905,17 @@ def excel_compat():
                       "var a=K.kakei.add(it,{clearSample:true}),d=K.kakei.add(it);return {a:a.added,d:[d.added,d.dup],inc:K.val('B6'),out:K.val('B7'),food:K.val('C13'),un:K.val('C25'),mo:K.val('B3')};})()")
         assert kk == {"a": 4, "d": [0, 4], "inc": 320000, "out": 8480, "food": 5480, "un": 3000, "mo": 4}, f"家計簿: {kk}"
         print("OK 家計簿 Shift_JISのCSV・二重取り込みなし・カード引き落としは数えない・未分類も合計に入る")
+        # 試す: 案を足しても元の数字が残る・比べた値は、その案に切り替えた表と同じ・行を足しても付いてくる
+        pl = ev(sock, "(function(){var K=window.CalcKit;K.loadTemplate('subsc');var b=K.val('I13');K.plans.add('値上げ',{B4:1200});var v1=K.val('I13');K.plans.add('新規増',{B6:'x1.5'});var v2=K.val('I13'),p4=K.getRaw('B4');"
+                      "var c=K.plans.compare().map(function(r){return r[0].v});K.insertRow(1);K.plans.use(0);return {b:b,v1:v1,v2:v2,p4:p4,c:c,back:K.val('I14'),raw:[K.getRaw('B5'),K.getRaw('B7')]};})()")
+        assert pl["c"] == [pl["b"], pl["v1"], pl["v2"]] and pl["p4"] == "980" and abs(pl["back"] - pl["b"]) < 1e-6 and pl["raw"] == ["980", "60"], f"案の比較: {pl}"
+        print("OK 案の比較 3案・元の数字が残る・行を足しても付いてくる")
+        # 結合: 条件の集計は全部の行、数は二重に足さない。Excelへ出して戻しても同じ
+        mg = ev(sock, "(function(){var K=window.CalcKit,X=window.XLSX;K.loadDocument({name:'t',active:0,sheets:[{name:'S',rows:20,cols:8,merges:[{r1:0,c1:0,r2:2,c2:0},{r1:0,c1:3,r2:2,c2:3}],"
+                      "cells:{A1:{v:'営業'},A4:{v:'開発'},B1:{v:'100'},B2:{v:'200'},B3:{v:'300'},B4:{v:'50'},D1:{v:'1000'},F1:{v:'=SUMIF(A1:A4,\"営業\",B1:B4)'},F2:{v:'=SUM(D1:D4)'},F3:{v:'=VLOOKUP(\"開発\",A1:B4,2,0)'}}}]});"
+                      "var g=function(){return [K.val('F1'),K.val('F2'),K.val('F3')]},a=g();K.select('A1','D4');K.sort(1,false);var s=[K.val('A1'),K.val('A3'),K.val('A4')];K.undo();K.deleteRow(0);var d=[K.getRaw('A1'),K.merges.length];K.undo();return {a:a,s:s,d:d,back:g()};})()")
+        assert mg == {"a": [600, 1000, 50], "s": ["営業", "営業", "開発"], "d": ["営業", 2], "back": [600, 1000, 50]}, f"結合: {mg}"
+        print("OK 結合 SUMIFは全部の行・合計は二重にならない・並べ替えで各行に値・左上の行を消しても値が残る")
         # xlsx取り込み: 計算できる関数は式のまま残る。残せない式の数は表示に出る
         im = ev(sock, "(function(){var K=window.CalcKit,X=window.XLSX,wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([[3],[4]]);"
                       "[['B1','IFERROR(A1/A2,0)',0.75],['B2','INDEX(A1:A2,2)',4],['B3','SUMIFS(A1:A2,A1:A2,\">3\")',4],['B4','XIRR(A1:A2,A1:A2)',9]]"

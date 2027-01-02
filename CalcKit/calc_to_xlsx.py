@@ -214,6 +214,23 @@ def convert(doc, out_path):
                     ws.add_data_validation(dv)
                     dvs[key] = dv
                 dvs[key].add(cell)
+        # 結合（2027-01-02）: Excelの計算・並べ替えが効くように、ほどいて値を入れる。横だけの結合は「選択範囲内で中央」で見た目を保つ
+        for g in s.get('merges') or []:
+            head = ws.cell(g['r1'] + 1, g['c1'] + 1)
+            src = (s.get('cells') or {}).get('%s%d' % (get_column_letter(g['c1'] + 1), g['r1'] + 1)) or {}
+            dateish = isinstance(head.value, (datetime.date, datetime.datetime)) or src.get('fmt') == 'date'
+            textish = isinstance(head.value, str) and not head.value.startswith('=')
+            if g['r2'] > g['r1'] and (textish or dateish) and not s.get('mergeBlank'):
+                for r in range(g['r1'] + 2, g['r2'] + 2):
+                    t = ws.cell(r, g['c1'] + 1)
+                    if t.value in (None, ''):
+                        t.value = '=' + head.coordinate if isinstance(head.value, str) and head.value.startswith('=') else head.value
+                        t.number_format = head.number_format
+                        t.font = Font(bold=head.font.bold, color='8795A8')
+            if g['c2'] > g['c1']:
+                for r in range(g['r1'] + 1, g['r2'] + 2):
+                    for c in range(g['c1'] + 1, g['c2'] + 2):
+                        ws.cell(r, c).alignment = Alignment(horizontal='centerContinuous', vertical='center')
         z = s.get('freeze')  # 見出しの固定
         if isinstance(z, dict) and (z.get('r') or z.get('c')):
             ws.freeze_panes = '%s%d' % (get_column_letter((z.get('c') or 0) + 1), (z.get('r') or 0) + 1)

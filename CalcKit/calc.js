@@ -506,6 +506,7 @@ function cellValue(a,si){
   let v='';
   const cl=doc.sheets[si].cells[ad];
   const raw=cl? (cl.v??'') : '';
+  if(raw===''&&doc.sheets[si].merges){ const m=spreadCell(doc.sheets[si],ad); if(m) v=spreadValue(doc.sheets[si],si,m); }
   if(raw!==''){
     if(raw[0]==='='){
       try{
@@ -517,14 +518,14 @@ function cellValue(a,si){
       const ds=parseDateRaw(raw);
       if(ds!=null) v=ds;
       else{
-        const t=raw.trim();
+        const t=/[０-９]/.test(raw)&&/^[０-９0-9，,．.－−\-￥¥％%\s]+$/.test(raw)? raw.normalize('NFKC').replace(/−/g,'-').trim() : raw.trim();   // 全角で打った数字も数
         if(/^-?¥[\d,]+(\.\d+)?$/.test(t)||/^¥-?[\d,]+(\.\d+)?$/.test(t)){
           v=parseFloat(t.replace(/[¥,]/g,''));           // Excel表示値の「¥1,234」貼り付け
         }else if(/^-?[\d,]+(\.\d+)?%$/.test(t)){
           v=parseFloat(t.replace(/[,%]/g,''))/100;       // 「50%」→0.5
         }else{
-          const n=parseFloat(raw.replace(/,/g,''));
-          v=(String(n)===raw.replace(/,/g,'')||/^-?[0-9,]*\.?[0-9]+$/.test(raw))&&!isNaN(n)? n : raw;
+          const u=t===raw.trim()? raw : t, n=parseFloat(u.replace(/,/g,''));
+          v=(String(n)===u.replace(/,/g,'')||/^-?[0-9,]*\.?[0-9]+$/.test(u))&&!isNaN(n)? n : raw;
         }
       }
     }
@@ -639,6 +640,7 @@ function recalc(){ vals={}; busy=new Set();
   for(let si=0;si<doc.sheets.length;si++){
     const cs=doc.sheets[si].cells;
     for(const a in cs) if(cs[a].v!=null) cellValue(a,si);
+    const mm=mergeMap(doc.sheets[si]); if(mm) for(const a of mm.keys()) cellValue(a,si);
   }
 }
 
@@ -664,7 +666,7 @@ function displayOf(a){
   const v=V(a);
   if(v==null||v==='') return '';
   if(isErr(v)) return v.e;
-  if(typeof v==='number'){ const c=sheet().cells[a];
+  if(typeof v==='number'){ const c=fmtCell(sheet(),a);
     let fmt=c&&c.fmt;
     if(!fmt&&c&&c.v&&c.v[0]!=='='){          // 書式未指定でも入力の見た目を引き継ぐ
       if(DATE_RE.test(c.v)) fmt='date';
@@ -674,6 +676,56 @@ function displayOf(a){
     return fmtNum(v,fmt); }
   return String(v);
 }
+
+// ==== セルの結合 ====
+//   sheet.merges=[{r1,c1,r2,c2}]。値は左上だけが持つ。計算では、文字と日付は結合した全部のセルに入っているものとして扱う
+//   （「営業部」を3行で結合した表でも SUMIF や絞り込みが3行とも拾える）。数は左上だけ＝合計で二重に足さない。
+//   sheet.mergeBlank=1 なら、Excelと同じく左上以外は空として計算する。merges は書き換えず、毎回新しい配列にする（控えの目印）
+const mergeMaps=new WeakMap();
+function mergeMap(s){ const m=s.merges; if(!m||!m.length) return null; let x=mergeMaps.get(m); if(!x){ x=new Map(); for(const g of m) for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++) x.set(addrOf(r,c),g); mergeMaps.set(m,x); } return x; }
+function mergeAt(s,a){ const m=mergeMap(s); return m? m.get(a)||null : null; }
+function masterOf(s,a){ const g=mergeAt(s,a); return g? addrOf(g.r1,g.c1) : a; }
+function isCovered(s,a){ const g=mergeAt(s,a); return !!g&&addrOf(g.r1,g.c1)!==a; }
+function spreadCell(s,a){ if(s.mergeBlank||!isCovered(s,a)) return null; const c=s.cells[a]; if(c&&c.v!=null&&c.v!=='') return null; return masterOf(s,a); }   // 左上の値を写すセルなら、左上の番地
+function fmtCell(s,a){ const c=s.cells[a]; return c&&c.v!=null&&c.v!==''? c : isCovered(s,a)? s.cells[masterOf(s,a)] : c; }
+function spreadValue(s,si,m){ const v=cellValue(m,si); if(typeof v==='string') return v; const c=s.cells[m]||{}; return typeof v==='number'&&(c.fmt==='date'||DATE_RE.test(c.v||''))? v : ''; }
+function overlaps(a,b){ return a.r1<=b.r2&&b.r1<=a.r2&&a.c1<=b.c2&&b.c1<=a.c2; }
+function splitMerge(s,si,g){ // ほどく。文字と日付は全部のセルに入れて、並べ替えても意味が通るようにする
+  const m=addrOf(g.r1,g.c1), src=s.cells[m]||{}, v=s.mergeBlank? '' : spreadValue(s,si,m); s.merges=s.merges.filter(x=>x!==g); if(!s.merges.length) delete s.merges; if(v===''||g.r1===g.r2) return;   // 横だけの結合は見出しの飾りなので写さない
+  for(let r=g.r1;r<=g.r2;r++){ const a=addrOf(r,g.c1); if(a!==m){ const t={...src,...(s.cells[a]||{})}; delete t.opts; t.v=/^=/.test(src.v)? '='+m : src.v; s.cells[a]=t; } } }
+function toggleMerge(){ if(READONLY||REVIEW) return; if(editing) endEdit(true); const s=sheet(), q=selRange(), hit=(s.merges||[]).filter(g=>overlaps(g,q));
+  if(hit.length){ pushUndo(); hit.forEach(g=>splitMerge(s,doc.active,g)); commit(); toast('結合をほどきました'); return; }
+  if(q.r1===q.r2&&q.c1===q.c2){ toast('結合したい範囲を選んでから押してください'); return; } if(s.filter){ toast('フィルタを外してから結合してください'); return; }
+  const ks=rangeAddrs(addrOf(q.r1,q.c1),addrOf(q.r2,q.c2)), m=ks[0], full=ks.filter(a=>rawIn(doc.active,a)!==''); pushUndo();
+  if(full.length&&!full.includes(m)) s.cells[m]={...(s.cells[m]||{}),...s.cells[full[0]]}; const lost=full.slice(full.includes(m)?1:1).filter(a=>rawIn(doc.active,a)!==rawIn(doc.active,m)).length;
+  ks.slice(1).forEach(a=>{ const c=s.cells[a]; if(c){ const t={...c}; delete t.v; s.cells[a]=t; cleanCell(a); } }); s.merges=[...(s.merges||[]),q]; if(q.r1===q.r2) s.cells[m]={...(s.cells[m]||{}),align:(s.cells[m]||{}).align||'c'}; selA=null; cur={r:q.r1,c:q.c1}; commit();
+  toast(lost? '結合しました。左上以外にあった'+lost+'個の値は消えています（⌘Zで戻せます）' : '結合しました'); }
+function tidyMerges(){ // 貼り付けなどで、隠れたセルに別の値が入った結合はほどく
+  doc.sheets.forEach((s,si)=>{ if(!s.merges) return; for(const g of s.merges.slice()){ let bad=false; const m=addrOf(g.r1,g.c1), mv=rawIn(si,m); for(const a of rangeAddrs(m,addrOf(g.r2,g.c2))){ if(a===m) continue; const v=rawIn(si,a); if(v==='') continue; if(v===mv||v==='='+m){ const c={...s.cells[a]}; delete c.v; s.cells[a]=c; } else bad=true; } if(bad){ s.merges=s.merges.filter(x=>x!==g); if(!s.merges.length) delete s.merges; } } }); }
+function remapMerges(s,axis,pos,delta){ if(!s.merges) return; const a=axis==='r'?'r1':'c1', b=axis==='r'?'r2':'c2', o=[]; for(const g0 of s.merges){ const g={...g0}; if(delta>0){ if(g[a]>=pos) g[a]++; if(g[b]>=pos) g[b]++; } else { if(g[a]>pos) g[a]--; if(g[b]>=pos) g[b]--; } if(g[b]>=g[a]&&(g.r1!==g.r2||g.c1!==g.c2)) o.push(g); } if(o.length) s.merges=o; else delete s.merges; }
+function keepMasterOnDelete(s,si,axis,pos){ // 左上の行・列を消す時は、値を次のセルへ移す
+  for(const g of s.merges||[]){ const first=axis==='r'? g.r1 : g.c1, last=axis==='r'? g.r2 : g.c2; if(first!==pos||last===first) continue; const m=addrOf(g.r1,g.c1), n=axis==='r'? addrOf(g.r1+1,g.c1) : addrOf(g.r1,g.c1+1); if(s.cells[m]) s.cells[n]={...s.cells[m]}; } }
+function paintSpans(){ // 絞り込み中は結合を見せず、全部の行に文字を出す（行が隠れると結合の形が保てないため）
+  const s=sheet(), tb=tbody(); spanned.forEach(td=>{ td.style.display=''; td.colSpan=1; td.rowSpan=1; td.classList.remove('mg','mgc'); }); spanned=[]; if(!s.merges) return; const show=!s.filter;
+  for(const g of s.merges) for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++){ const td=tb.rows[r]&&tb.rows[r].cells[c+1]; if(!td) continue; spanned.push(td); const top=r===g.r1&&c===g.c1;
+    if(!show&&g.r1!==g.r2){ if(!top) td.classList.add('mgc'); } else if(top){ td.colSpan=g.c2-g.c1+1; td.rowSpan=g.r2-g.r1+1; td.classList.add('mg'); } else td.style.display='none'; } }
+let spanned=[];
+function formulaRanges(){ // 式が見ている範囲の一覧
+  const o=[]; doc.sheets.forEach((s,si)=>{ for(const a in s.cells){ const raw=s.cells[a].v; if(!raw||raw[0]!=='=') continue; let ast; try{ ast=parseFormula(raw.slice(1)); }catch(_){ continue; }
+    const dig=nd=>{ if(!nd) return; if(nd.n==='ref'||nd.n==='range'){ const k=resolveSheet(nd,si), A=parseAddr(nd.v||nd.a), B=parseAddr(nd.v||nd.b); if(k>=0) o.push({si:k,r1:Math.min(A.r,B.r),r2:Math.max(A.r,B.r),c1:Math.min(A.c,B.c),c2:Math.max(A.c,B.c)}); return; } dig(nd.a); dig(nd.b); (nd.args||[]).forEach(dig); }; dig(ast); } }); return o; }
+function exportFills(si,split){ // Excelへ渡す時に値を補うセル → 左上の番地。Excelでも同じ答えになるようにする
+  const s=doc.sheets[si], o=new Map(); if(!s.merges||s.mergeBlank) return o; const used=formulaRanges().filter(x=>x.si===si);
+  for(const g of s.merges){ const m=addrOf(g.r1,g.c1); if(spreadValue(s,si,m)==='') continue; const seen=used.some(u=>overlaps(u,g)); if(!seen&&!(split&&g.r2>g.r1)) continue;
+    for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++){ if(r===g.r1&&c===g.c1) continue; if(!seen&&c>g.c1) continue; o.set(addrOf(r,c),m); } } return o; }
+function mergeDiffs(cached){ // 取り込んだExcelの答えと、結合を読み替えたために変わった式
+  const val=()=>cached.map(x=>{ const v=vals[x.si+'!'+x.a]; return isErr(v)? v.e : v; }), near=(a,b)=>typeof a==='number'&&typeof b==='number'? Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b)) : String(a??'')===String(b??''); const now=val(), keep=doc.sheets.map(s=>s.mergeBlank);
+  doc.sheets.forEach(s=>{ if(s.merges) s.mergeBlank=1; }); recalc(); const plain=val(); doc.sheets.forEach((s,i)=>{ if(keep[i]) s.mergeBlank=keep[i]; else delete s.mergeBlank; }); recalc();
+  return cached.map((x,i)=>({...x,now:now[i],plain:plain[i]})).filter(x=>near(x.plain,x.excel)&&!near(x.now,x.excel)); }
+function showMergeDiffs(d){ const f=v=>typeof v==='number'? fmtNum(v,'num') : String(v??'')||'（空）', lab=x=>{ const p=parseAddr(x.a); return labelNear(x.si,p.r,p.c); };
+  openModal(`<h3>結合セルの読み方で、答えが変わりました</h3><div class="note">元のExcelは、結合した左上のセルにしか値がないため、2行目からを数えていませんでした。CalcKitは結合した全部の行に同じ文字が入っているものとして計算します。</div>
+    <div style="max-height:40vh;overflow:auto;margin-top:8px"><table class="cmp"><thead><tr><th style="text-align:left">セル</th><th>元のExcel</th><th>CalcKit</th></tr></thead><tbody>${d.slice(0,50).map(x=>`<tr><th>${escHtml(doc.sheets[x.si].name+'!'+x.a)}　${escHtml(lab(x))}</th><td>${escHtml(f(x.excel))}</td><td><b>${escHtml(f(x.now))}</b></td></tr>`).join('')}</tbody></table></div>${d.length>50?`<div class="note">ほか${d.length-50}件</div>`:''}
+    <div class="modal-btns"><button class="m-cancel" id="mg-blank">元のExcelと同じ計算にする</button><button class="m-save" id="m-go">この読み方で使う</button></div>`,true);
+  $('m-go').onclick=closeModal; $('mg-blank').onclick=()=>{ pushUndo(); doc.sheets.forEach(s=>{ if(s.merges) s.mergeBlank=1; }); commit(); closeModal(); toast('元のExcelと同じ計算にしました'); }; }
 
 // ==== グリッド描画 ====
 const $=id=>document.getElementById(id);
@@ -698,7 +750,7 @@ function buildGrid(){
   t.tBodies[0].innerHTML=b;
   refreshCells();
   if(sheet().filter) applyFilterView(); else { fltHidden=0; markFilterCols(); }
-  applyFreeze(); paintSel(); renderTabs();
+  applyFreeze(); paintSel(); renderTabs(); drawTry();
 }
 function refreshCells(){
   prepBars();                                  // 条件付き書式データバーの範囲内 最小/最大を先に求める
@@ -731,6 +783,7 @@ function refreshCells(){
     if(num) changed.push(num);
   } }
   if(sheet().freeze&&sheet().freeze.r) applyFreeze();
+  paintSpans();
   applyNumClip(null,changed);                  // C2: 列幅に入らない数は ### にして全体値を title へ（2026-11-15）
   paintSel();
 }
@@ -741,6 +794,7 @@ function refreshCells(){
 //    文字セルは対象外（今までどおりスピル・折り返し）。列幅変更・再計算のたびに付け外しする。
 let numCells=[];   // refreshCells が毎回詰め直す {td,c,full}。snapshot には残さない。
 function applyNumClip(onlyCol,only){
+  only=only&&only.filter(n=>n.td.style.display!=='none');
   const list = only||((onlyCol==null)? numCells : numCells.filter(n=>n.c===onlyCol));
   // ①まず全体値に戻す（戻してから測らないと、### の幅で測って誤判定する）
   for(const n of list){ n.td.textContent=n.full; n.td.title=''; n.td.classList.remove('ovf'); }
@@ -863,7 +917,8 @@ function positionDdBtn(){ // 単一セル選択かつ選択肢つきセルなら
   b.style.display='block';
 }
 function positionBox(box,s){ // 範囲の外周にオーバーレイ枠を置く
-  const a=$('c-'+s.r1+'-'+s.c1), b=$('c-'+s.r2+'-'+s.c2);
+  const ga=mergeAt(sheet(),addrOf(s.r1,s.c1)), gb=mergeAt(sheet(),addrOf(s.r2,s.c2)), on=g=>!sheet().filter||g.r1===g.r2;
+  const a=ga&&on(ga)? $('c-'+ga.r1+'-'+ga.c1) : $('c-'+s.r1+'-'+s.c1), b=gb&&on(gb)? $('c-'+gb.r1+'-'+gb.c1) : $('c-'+s.r2+'-'+s.c2);
   if(!a||!b){ box.style.display='none'; return; }
   if(a.offsetParent===null||b.offsetParent===null){ box.style.display='none'; return; } // 絞り込みで隠れている行
   box.style.left=a.offsetLeft+'px'; box.style.top=a.offsetTop+'px';
@@ -895,12 +950,12 @@ function updateStatus(){
 }
 
 // ==== 変更・Undo ====
-function snapshot(){ return JSON.stringify({name:doc.name,sheets:doc.sheets,active:doc.active}); }
+function snapshot(){ if(doc.plans) syncPlan(); return JSON.stringify({name:doc.name,sheets:doc.sheets,active:doc.active,...(doc.plans?{plans:doc.plans}:{})}); }
 function pushUndo(){ if(READONLY)return false; undoStack.push(snapshot()); if(undoStack.length>80)undoStack.shift(); redoStack=[]; }
 function gridShape(){ const s=sheet(); // 表の骨組み。ここが同じなら、取り消しでも骨組みは作り直さない
   return JSON.stringify([doc.active,s.rows,s.cols,s.colW,s.rowH,s.filter||0,s.freeze||0,doc.sheets.map(x=>x.name)]); }
 function restore(s){ if(READONLY)return false; const was=gridShape(); doc=JSON.parse(s); astCache.clear(); recalc();
-  if(gridShape()===was) refreshCells(); else buildGrid(); markDirty(); }
+  if(gridShape()===was) refreshCells(); else buildGrid(); markDirty(); drawTry(); }
 function undo(){ if(READONLY||!undoStack.length)return false; redoStack.push(snapshot()); restore(undoStack.pop()); }
 function redo(){ if(READONLY||!redoStack.length)return false; undoStack.push(snapshot()); restore(redoStack.pop()); }
 function markDirty(){ if(READONLY)return false; dirty=true; $('bsave').classList.add('dirty');
@@ -912,14 +967,14 @@ function autosave(){ if(READONLY)return false;
   catch(e){ // 容量（約5MB）超え。黙ると「復旧できる」と思ったまま閉じてしまう
     if(!autosaveFailed) toast('表が大きく、ブラウザ内の自動保存ができません。「保存」でファイルに残してください');
     autosaveFailed=true; setSaveStatus('⚠ 自動保存できません（容量超過）'); return false; } }
-function commit(){ if(READONLY)return false; recalc(); refreshCells(); markDirty(); }
+function commit(){ if(READONLY)return false; tidyMerges(); recalc(); refreshCells(); markDirty(); if(tryOpen()){ syncPlan(); updateTry(); } }
 function ensureSize(r,c){ // 範囲外アクセス時にグリッドを自動拡張
   let grew=false;
   if(r>=sheet().rows){ sheet().rows=r+1; grew=true; }
   if(c>=sheet().cols){ sheet().cols=c+1; grew=true; }
   return grew;
 }
-function setCellAndRecalc(a,v){ if(!cellEditable(a))return false; pushUndo();
+function setCellAndRecalc(a,v){ a=masterOf(sheet(),a); if(!cellEditable(a))return false; pushUndo();
   const p=parseAddr(a); const grew=p? ensureSize(p.r,p.c) : false;
   setRaw(a,v);
   if(grew){ recalc(); buildGrid(); markDirty(); } else commit(); }
@@ -952,7 +1007,10 @@ function moveCur(dr,dc,extend){
   const nc=Math.max(0,Math.min(sheet().cols-1,cur.c+dc));
   if(dr!==0&&sheet().filter) nr=nextVisibleRow(nr,dr>0?1:-1,cur.r); // 隠れている行は飛ばす
   if(extend){ if(!selA) selA={...cur}; } else selA=null;
-  cur={r:nr,c:nc}; paintSel(); scrollToCur();
+  const g0=!sheet().filter&&mergeAt(sheet(),addrOf(cur.r,cur.c)); let c2=nc;
+  if(g0&&!extend){ if(dr>0) nr=Math.min(sheet().rows-1,g0.r2+1); if(dc>0) c2=Math.min(sheet().cols-1,g0.c2+1); }
+  cur={r:nr,c:c2}; const g1=!extend&&!sheet().filter&&mergeAt(sheet(),addrOf(nr,c2)); if(g1) cur={r:g1.r1,c:g1.c1};
+  paintSel(); scrollToCur();
 }
 function scrollToCur(){
   const td=$('c-'+cur.r+'-'+cur.c); if(!td)return;
@@ -1027,11 +1085,14 @@ function pasteAt(text){
       }
     }else setRaw(a,rows[i][j]);
   }
-  if(grew){ recalc(); buildGrid(); markDirty(); } else commit();
+  if(grew){ tidyMerges(); recalc(); buildGrid(); markDirty(); } else commit();
 }
 
 // ==== 行・列の挿入/削除（式の参照を書き換え） ====
-function shiftRefs(f,axis,pos,delta){ // axis:'r'|'c'
+function shiftRefs(f,axis,pos,delta){
+  if(delta<0) f=maskSheetRefs(f,g=>mapOutsideQuotes(g,t=>t.replace(/(\$?)([A-Z]+)(\$?)([0-9]+):(\$?)([A-Z]+)(\$?)([0-9]+)/g,(m,a,b,c,d,a2,b2,c2,d2)=>{   // 範囲の端の行・列を消した時は、範囲を1つ縮める（Excelと同じ）
+    if(axis==='r'){ if(+d===+d2) return m; if(+d-1===pos) return a+b+c+(+d+1)+':'+a2+b2+c2+d2; if(+d2-1===pos) return a+b+c+d+':'+a2+b2+c2+(+d2-1); return m; }
+    const x=colIndex(b), y=colIndex(b2); if(x===y) return m; if(x===pos) return a+colName(x+1)+c+d+':'+a2+b2+c2+d2; if(y===pos) return a+b+c+d+':'+a2+colName(y-1)+c2+d2; return m; }))); // axis:'r'|'c'
   return mapOutsideQuotes(f,seg=>maskSheetRefs(seg,s=>s.replace(REF_RE,(m,d1,col,d2,row)=>{
     let c=colIndex(col), r=parseInt(row,10)-1;
     const t=(axis==='r')? r : c;
@@ -1042,6 +1103,7 @@ function shiftRefs(f,axis,pos,delta){ // axis:'r'|'c'
   })));
 }
 function remapCells(axis,pos,delta){
+  if(delta<0) keepMasterOnDelete(sheet(),doc.active,axis,pos);
   const nc={};
   for(const a in sheet().cells){
     const p=parseAddr(a); let {r,c}=p;
@@ -1052,7 +1114,7 @@ function remapCells(axis,pos,delta){
     if(cell.v&&cell.v[0]==='=') cell.v='='+shiftRefs(cell.v.slice(1),axis,pos,delta);
     nc[addrOf(r,c)]=cell;
   }
-  sheet().cells=nc;
+  sheet().cells=nc; remapPlans(sheet().name,axis,pos,delta); remapMerges(sheet(),axis,pos,delta);
   if(axis==='c'){ const nw={};
     for(const k in sheet().colW){ let c=+k;
       if(delta<0&&c===pos) continue;
@@ -1217,7 +1279,7 @@ function usedRange(){
 }
 function currentRegion(r0,c0){ // 指定セル周辺の連続データ塊（Excelのカレント領域）
   let r1=r0,r2=r0,c1=c0,c2=c0;
-  const has=(r,c)=>{ const cl=sheet().cells[addrOf(r,c)]; return cl&&cl.v!=null&&cl.v!==''; };
+  const has=(r,c)=>{ const cl=sheet().cells[addrOf(r,c)]; return (cl&&cl.v!=null&&cl.v!=='')||isCovered(sheet(),addrOf(r,c)); };
   let changed=true;
   while(changed){ changed=false;
     if(r1>0) for(let c=c1;c<=c2;c++) if(has(r1-1,c)){ r1--; changed=true; break; }
@@ -1275,7 +1337,7 @@ function displayOfIn(si,a){ // displayOf のシート指定版（アクティブ
   const s=doc.sheets[si], v=vals[si+'!'+a];
   if(v==null||v==='') return '';
   if(isErr(v)) return v.e;
-  if(typeof v==='number'){ const c=s.cells[a];
+  if(typeof v==='number'){ const c=fmtCell(s,a);
     let fmt=c&&c.fmt;
     if(!fmt&&c&&c.v&&c.v[0]!=='='){
       if(DATE_RE.test(c.v)) fmt='date';
@@ -1331,14 +1393,16 @@ function xlsxFormula(raw,names){
     }));
 }
 
-function exportXlsx(){
+function exportXlsx(split){ // split=結合をほどく
   if(!window.XLSX)throw new Error('同梱のExcelライブラリを読み込めませんでした');
   recalc();
   const book=XLSX.utils.book_new(), names=xlsxSheetNames();
   let textFormulas=0;
   doc.sheets.forEach((sh,si)=>{
-    const used=usedRangeOf(sh), ws={'!ref':'A1:'+addrOf(used.r2,used.c2)};
-    for(const [addr,c] of Object.entries(sh.cells)){
+    const used=usedRangeOf(sh), fills=exportFills(si,split); (sh.merges||[]).forEach(g=>{ used.r2=Math.max(used.r2,g.r2); used.c2=Math.max(used.c2,g.c2); }); const ws={'!ref':'A1:'+addrOf(used.r2,used.c2)};
+    if(sh.merges&&!split) ws['!merges']=sh.merges.map(g=>({s:{r:g.r1,c:g.c1},e:{r:g.r2,c:g.c2}}));   // 結合の下にも値を入れておくと、Excelの SUMIF なども全部の行を拾う
+    const put=Object.entries(sh.cells).filter(x=>!fills.has(x[0])); fills.forEach((m,a)=>{ const src=sh.cells[m]; put.push([a,{...src,v:/^=/.test(src.v)? '='+m.replace(/([A-Z]+)(\d+)/,'$$$1$$$2') : src.v}]); });
+    for(const [addr,c] of put){
       if(c.v==null||!parseAddr(addr))continue;
       const raw=String(c.v), v=vals[si+'!'+addr];
       let out;
@@ -1402,7 +1466,7 @@ function exportXls(){ // 全シートを色・罫線つきExcelへ（Spreadsheet
   doc.sheets.forEach((sh,si)=>{
     let nm=xlsSheetName(sh.name), base=nm, i=2;
     while(used.has(nm)){ nm=base.slice(0,28)+'_'+i; i++; } used.add(nm);
-    const u=usedRangeOf(sh);
+    const u=usedRangeOf(sh); (sh.merges||[]).forEach(g=>{ u.r2=Math.max(u.r2,g.r2); u.c2=Math.max(u.c2,g.c2); });
     let cols='';
     for(let c=u.c1;c<=u.c2;c++){ const w=(sh.colW&&sh.colW[c])?Math.round(sh.colW[c]*0.75):68;
       cols+='<Column ss:Width="'+w+'"/>'; }
@@ -1410,7 +1474,7 @@ function exportXls(){ // 全シートを色・罫線つきExcelへ（Spreadsheet
     for(let r=u.r1;r<=u.r2;r++){
       let cells='';
       for(let c=u.c1;c<=u.c2;c++){
-        const a=addrOf(r,c), cell=sh.cells[a]||{}, v=vals[si+'!'+a];
+        const a=addrOf(r,c), cell=sh.cells[a]||{}, v=vals[si+'!'+a], mg=mergeAt(sh,a); if(mg&&isCovered(sh,a)) continue;
         // 数として出せるのは fmt無し/num/dec2 の数値だけ。¥/%/日付・式は表示文字で出す（見た目一致）
         let numFmt=null, type='String', data='';
         const plainNum=(typeof v==='number')&&!(cell.v&&cell.v[0]==='=')
@@ -1419,7 +1483,7 @@ function exportXls(){ // 全シートを色・罫線つきExcelへ（Spreadsheet
         if(plainNum){ type='Number'; data=String(v); numFmt=XLS_NUMFMT[cell.fmt]||null; }
         else if(v!=null&&v!==''){ data=xmlEsc(displayOfIn(si,a)); }
         const id=styleId(cell,numFmt);
-        cells+='<Cell ss:StyleID="'+id+'"><Data ss:Type="'+type+'">'+data+'</Data></Cell>';
+        cells+='<Cell'+(sh.merges?' ss:Index="'+(c-u.c1+1)+'"':'')+(mg?(mg.c2>mg.c1?' ss:MergeAcross="'+(mg.c2-mg.c1)+'"':'')+(mg.r2>mg.r1?' ss:MergeDown="'+(mg.r2-mg.r1)+'"':''):'')+' ss:StyleID="'+id+'"><Data ss:Type="'+type+'">'+data+'</Data></Cell>';
       }
       rowsXml+='<Row>'+cells+'</Row>';
     }
@@ -1492,7 +1556,7 @@ function importXlsxArrayBuffer(name,buf,deferEnrich){
   pushUndo();
   const base=String(name||'book').replace(/\.(xlsx|xlsm|xlsb)$/i,'');
   const nd={name:base||'読み込みシート',active:0,sheets:[]};
-  let nf=0,nk=0,nfmt=0,nfill=0,nmerge=0;
+  let nf=0,nk=0,nfmt=0,nfill=0,nmerge=0; const cached=[];
   (wb.SheetNames||[]).forEach(sn=>{
     const ws=wb.Sheets[sn]; if(!ws)return;
     const sh=newSheet(sn); let maxR=0,maxC=0;
@@ -1505,7 +1569,7 @@ function importXlsxArrayBuffer(name,buf,deferEnrich){
         let raw;
         if(cell.f){
           const f=String(cell.f);
-          if(xlsxFormulaSupported(f)){ raw='='+canonFormula(f); nf++; }
+          if(xlsxFormulaSupported(f)){ raw='='+canonFormula(f); nf++; if(cell.t==='n'||cell.t==='s'||cell.t==='str') cached.push({si:nd.sheets.length,a:addrOf(R,C),excel:cell.v}); }
           else { raw=xlsxCellRaw(cell); nk++; }   // 無理な式は計算結果（値）に落とす
         }else raw=xlsxCellRaw(cell);
         if(raw==null||raw==='')continue;
@@ -1520,19 +1584,21 @@ function importXlsxArrayBuffer(name,buf,deferEnrich){
     if(Array.isArray(cols)) cols.forEach((w,ci)=>{ if(!w)return;
       let px=w.wpx!=null?w.wpx:(w.width!=null?Math.round(w.width*7):(w.wch!=null?Math.round(w.wch*7+5):null));
       if(px&&px>0) sh.colW[ci]=Math.round(px); });
-    const mg=ws['!merges'];                      // CalcKitに結合はないので左上に値を置く（SheetJS既定）＋件数を注記
-    if(Array.isArray(mg)) nmerge+=mg.length;
+    const mg=ws['!merges'];
+    if(Array.isArray(mg)&&mg.length){ nmerge+=mg.length; sh.merges=mg.map(m=>({r1:m.s.r,c1:m.s.c,r2:m.e.r,c2:m.e.c})); sh.rows=Math.max(sh.rows,...sh.merges.map(m=>m.r2+2)); sh.cols=Math.max(sh.cols,...sh.merges.map(m=>m.c2+2)); }
     nd.sheets.push(sh);
   });
   if(!nd.sheets.length) nd.sheets.push(newSheet('シート1'));
-  doc=nd; astCache.clear(); recalc(); buildGrid(); setName(doc.name);
+  doc=nd; tidyMerges(); astCache.clear(); recalc(); buildGrid(); setName(doc.name);
+  const mdiff=nmerge? mergeDiffs(cached) : [];
   clearSaveTarget();           // 正本は .calc.json。xlsxには書き戻さない（次の保存で保存先を選ぶ）
   markDirty();
-  lastImport={sheets:nd.sheets.length,formulas:nf,valued:nk,fmts:nfmt,fills:nfill,merges:nmerge};
+  lastImport={sheets:nd.sheets.length,formulas:nf,valued:nk,fmts:nfmt,fills:nfill,merges:nmerge,mergeChanged:mdiff.map(x=>({cell:nd.sheets[x.si].name+'!'+x.a,excel:x.excel,now:x.now}))};
   const msg='xlsxから取り込んだ（シート'+nd.sheets.length+'・式'+nf
     +(nk?'・計算結果に置き換えた式'+nk:'')+'・書式'+nfmt
-    +(nmerge?'・結合'+nmerge+'は左上に値':'')+'）';
+    +(nmerge?'・結合'+nmerge:'')+'）';
   setSaveStatus(msg); toast(msg);
+  if(mdiff.length) showMergeDiffs(mdiff);
   if(!deferEnrich) enrichXlsxStyles(buf);   // 太字・文字色・横位置を zip から後追いで補う（非同期）
   return true;
 }
@@ -1563,7 +1629,7 @@ function renameSheet(i,name){
   if(sheetIdx(name)>=0&&sheetIdx(name)!==i) return false;
   pushUndo();
   const old=doc.sheets[i].name;
-  doc.sheets[i].name=name;
+  doc.sheets[i].name=name; renamePlans(old,name);
   // 全シートの式のシート参照を書き換え（旧名!A1 / '旧名'!A1 の両形）
   const needQuote=/[^A-Za-z0-9_.\u00C0-\uFFFF]/.test(name);
   const nn=needQuote? "'"+name+"'" : name;
@@ -1690,7 +1756,7 @@ function tmplSubsc(){ // サブスクの収支（数字はすべて架空）。�
   for(const r of [17,18,19,20]) for(let i=1;i<=N;i++) d.cells[colName(i)+r].fmt='int';
   d.condfmt=[{kind:'cell',range:{r1:28,c1:1,r2:29,c2:N},op:'<=',v1:-0.5,color:'#b91c1c'}];
   tset(d,'A35','売上は、月初と月末の会員数の平均に月額料金を掛けています。税金と、売上が入金されるまでの時間差は入れていません。');
-  return wrapDoc('サブスク収支（見本・架空）',[d]);
+  return {...wrapDoc('サブスク収支（見本・架空）',[d]),plans:{targets:['I13','I11','I10','I8','Y20'].map(a=>'サブスク収支!'+a)}};
 }
 // ==== 家計簿: 今月 / 年間 / 明細 / 分類ルール ====
 const KAKEI_IN=['給与','その他の収入'], KAKEI_OUT=['食費','外食','日用品','住まい','水道光熱','通信・サブスク','交通・車','医療','教育','趣味・娯楽','衣服・美容','特別費'], KAKEI_SKIP='集計しない', KAKEI_CATS=[...KAKEI_OUT,...KAKEI_IN,KAKEI_SKIP,'未分類'], KAKEI_LAST=3000;
@@ -1735,7 +1801,7 @@ function tmplKakei(){
   k.colW={0:240,1:160,2:360}; k.freeze={r:1,c:0}; ['内容に含まれる言葉','費目'].forEach((t,i)=>tset(k,addrOf(0,i),t,{bold:1,fill:'header'})); tset(k,'C1','上にある言葉が優先。自由に足せます',{}); tset(k,'C2','カードの引き落としは、カードの明細と二重になるので数えない'); tset(k,'C3','自分の口座どうしの移動'); 
   [['カード',KAKEI_SKIP],['振替',KAKEI_SKIP],['給与','給与'],['給料','給与'],['家賃','住まい'],['スーパー','食費'],['コンビニ','食費'],['ドラッグ','日用品'],['薬局','医療'],['クリニック','医療'],['病院','医療'],['歯科','医療'],['カフェ','外食'],['珈琲','外食'],['レストラン','外食'],['居酒屋','外食'],['電気','水道光熱'],['電力','水道光熱'],['ガソリン','交通・車'],['ガス','水道光熱'],['水道','水道光熱'],['携帯','通信・サブスク'],['通信','通信・サブスク'],['配信','通信・サブスク'],['鉄道','交通・車'],['駐車','交通・車'],['高速道路','交通・車'],['講座','教育'],['書店','趣味・娯楽'],['美容','衣服・美容'],['クリーニング','衣服・美容']]
     .forEach((x,i)=>{ tset(k,'A'+(i+2),x[0]); tset(k,'B'+(i+2),x[1],{opts:KAKEI_CATS}); }); for(let i=33;i<=60;i++) k.cells['B'+i]={opts:KAKEI_CATS};
-  return wrapDoc('家計簿（見本・架空）',[m,y,s,k]);
+  return {...wrapDoc('家計簿（見本・架空）',[m,y,s,k]),plans:{targets:['今月!B10','今月!B9']}};
 }
 function kakeiRules(){ const q=kakeiLog(), o=[]; if(!q) return o; const c=doc.sheets[q.j].cells; for(let r=2;r<=doc.sheets[q.j].rows;r++){ const a=(c['A'+r]||{}).v, b=(c['B'+r]||{}).v; if(a&&b) o.push([foldText(a),b]); } return o; }
 function foldText(t){ return String(t).normalize('NFKC').toLowerCase().replace(/\s+/g,'').replace(/[-‐−–—ｰ]/g,'ー'); }
@@ -1870,7 +1936,7 @@ function tmplPL(){ // 収支計算（架空のカフェの月次PL・デモ既�
   tset(d,'N26','=M26',{fmt:'yen'});
   tset(d,'A29','前提（ここを変えると、表の全部の月が変わる）',{bold:1});
   [['飲食の客単価',850,'yen'],['焼き菓子を買う客の割合','20%','pct'],['焼き菓子の単価',400,'yen'],['豆の単価（1袋）',1400,'yen'],['材料費の割合（売上に対して）','30%','pct'],['借入の利率（年）','2.5%','pct'],['毎月の返済額',50000,'yen']].forEach((x,i)=>{ tset(d,'A'+(30+i),x[0]); tset(d,'B'+(30+i),x[1],{fmt:x[2]}); });
-  return wrapDoc('藤沢駅前カフェ 収支計画（架空）',[d]);
+  return {...wrapDoc('藤沢駅前カフェ 収支計画（架空）',[d]),plans:{targets:['N21','N22','N10','N26'].map(a=>'収支!'+a)}};
 }
 
 // ==== SlideKit書き出し（data属性表・PPTX変換可能） ====
@@ -1896,7 +1962,7 @@ function buildSlideHtml(){
       // 根拠=.kiro/steering/slide-contract-detail.md のカラートークン表
       else st=`padding:5px 10px;border-bottom:1px solid #d4dde7;color:#121212;text-align:${num?'right':'left'};`+
         `${cl&&cl.bold?'font-weight:700;':''}font-size:${fs}px`;
-      rows+=`<${tag} style="${st}">${escHtml(displayOf(a))}</${tag}>`;
+      rows+=`<${tag} style="${st}">${isCovered(sheet(),a)?'':escHtml(displayOf(a))}</${tag}>`;
     }
     rows+='</tr>';
   }
@@ -2082,7 +2148,7 @@ function readRef(str){ // 'B4' 'B4:M4' 'シート!B4:M4' → {si,cells}
   const si=m[1]? sheetIdx(m[1]) : doc.active, p=m[2].toUpperCase().replace(/\$/g,'').split(':'); if(si<0||p.length>2||p.some(x=>!parseAddr(x))) return null;
   return {si,cells:rangeAddrs(p[0],p[1]||p[0])};
 }
-function isInput(si,a){ const c=doc.sheets[si].cells[a], raw=c&&c.v; return raw!=null&&raw!==''&&raw[0]!=='='&&!DATE_RE.test(raw)&&typeof cellValue(a,si)==='number'; }
+function isInput(si,a){ const c=doc.sheets[si].cells[a], raw=c&&c.v; if(c&&(c.opts||c.fmt==='raw')||(doc.sheets[si].name==='明細'&&kakeiLog())) return false; return raw!=null&&raw!==''&&raw[0]!=='='&&!DATE_RE.test(raw)&&typeof cellValue(a,si)==='number'; }
 function collectInputs(si,a){ // 目標の式を遡って、手で入れた数字を集める
   const seen=new Set(), out=[];
   const walk=(k,ad)=>{ const key=k+'!'+ad; if(seen.has(key)) return; seen.add(key); const raw=(doc.sheets[k].cells[ad]||{}).v;
@@ -2198,6 +2264,95 @@ function showGoalModal(preset){
   $('m-go').onclick=()=>run(false); ap.onclick=()=>run(true);
   $('gs-goal').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!(e.isComposing||e.keyCode===229)){ e.preventDefault(); run(false); } }); $('gs-goal').focus(); $('gs-goal').select();
 }
+
+// ==== 試す: つまみで数字を動かし、結果を「案」として残して比べる ====
+//   doc.plans={targets:['シート!I13',…], list:[{name:'元の案',set:{'シート!B4':'980'}},{name:'案1',set:{変えた分だけ}}], cur}
+//   list[0].set は、どれかの案で触ったセル全部の「元の値」。表のセルには、いつも cur の案の値が入っている
+const PLAN_MAX=8; let tryLevers=[], tryAll=false, trySliding=false;
+function pkey(si,a){ return doc.sheets[si].name+'!'+a; }
+function punkey(k){ const i=String(k).lastIndexOf('!'), si=sheetIdx(String(k).slice(0,i)), a=String(k).slice(i+1); return si>=0&&parseAddr(a)? {si,a} : null; }
+function putRaw(k,raw){ const q=punkey(k); if(!q) return; const cs=doc.sheets[q.si].cells, c={...(cs[q.a]||{})}; if(raw==='') delete c.v; else c.v=String(raw); cs[q.a]=c; }
+function getRaw(k){ const q=punkey(k); return q? rawIn(q.si,q.a) : ''; }
+function guessTargets(){ const f=sheet().cells, seen=new Set();
+  return Object.keys(f).filter(k=>/^=/.test(f[k].v||'')&&f[k].bold&&typeof V(k)==='number').map(k=>({k,p:parseAddr(k)})).filter(o=>labelNear(doc.active,o.p.r,o.p.c)).sort((x,y)=>y.p.c-x.p.c||x.p.r-y.p.r).filter(o=>!seen.has(o.p.r)&&seen.add(o.p.r)).slice(0,4).map(o=>pkey(doc.active,o.k)); }
+function plansOf(){ if(!doc.plans||!Array.isArray(doc.plans.list)||!doc.plans.list.length) doc.plans={targets:(doc.plans&&doc.plans.targets)||guessTargets(),list:[{name:'元の案',set:{}}],cur:0}; return doc.plans; }
+function syncPlan(){ const p=doc.plans; if(!p||!p.list) return; const base=p.list[0].set; for(const k in base){ const now=getRaw(k); if(p.cur===0) base[k]=now; else if(now===base[k]) delete p.list[p.cur].set[k]; else p.list[p.cur].set[k]=now; } }
+function usePlan(i){ const p=plansOf(); syncPlan(); p.cur=i; const s=p.list[i].set, b=p.list[0].set; for(const k in b) putRaw(k,k in s? s[k] : b[k]); }
+function planName(){ const n=new Set(plansOf().list.map(x=>x.name)); let i=1; while(n.has('案'+i)) i++; return '案'+i; }
+function addPlan(name,copy){ const p=plansOf(); if(p.list.length>=PLAN_MAX) return false; syncPlan(); p.list.push({name:name||planName(),set:copy? {...(p.cur? p.list[p.cur].set : {})} : {}}); usePlan(p.list.length-1); return true; }
+function dropPlan(i){ const p=plansOf(); if(i<1||i>=p.list.length) return; if(p.cur===i) usePlan(0); else syncPlan(); p.list.splice(i,1); if(p.cur>i) p.cur--; }
+function remapPlans(name,axis,pos,delta){ const p=doc.plans; if(!p||!p.list) return; const mv=k=>{ const i=k.lastIndexOf('!'); if(k.slice(0,i)!==name) return k; const q=parseAddr(k.slice(i+1)); if(!q) return null; const t=axis==='r'?q.r:q.c; if(delta<0&&t===pos) return null; if(t>=pos){ if(axis==='r') q.r+=delta; else q.c+=delta; } return name+'!'+addrOf(q.r,q.c); };
+  p.targets=p.targets.map(mv).filter(Boolean); p.list.forEach(x=>{ const o={}; for(const k in x.set){ const n=mv(k); if(n) o[n]=x.set[k]; } x.set=o; }); }
+function renamePlans(old,name){ const p=doc.plans; if(!p||!p.list) return; const mv=k=>k.startsWith(old+'!')? name+k.slice(old.length) : k; p.targets=p.targets.map(mv); p.list.forEach(x=>{ const o={}; for(const k in x.set) o[mv(k)]=x.set[k]; x.set=o; }); }
+function targetInfo(k){ const q=punkey(k); if(!q) return null; const p=parseAddr(q.a), h=headNear(q.si,p.r,p.c), t=labelNear(q.si,p.r,p.c); return {...q,k,fmt:(doc.sheets[q.si].cells[q.a]||{}).fmt,label:(t||q.a)+(h&&h!==t&&p.c>1&&typeof vals[q.si+'!'+addrOf(p.r-1,p.c)]!=='string'&&h.length<12&&!/わかること/.test(h)?'（'+h+'）':'')}; }
+function evalSets(sets,targets){ // それぞれの数字を一時的に入れて計算し、必ず元へ戻す
+  const ts=targets.map(targetInfo), keys=[...new Set(sets.flatMap(s=>Object.keys(s)))], old=keys.map(k=>{ const q=punkey(k); return q&&[q,doc.sheets[q.si].cells[q.a]]; });
+  const back=()=>old.forEach(o=>{ if(!o) return; const cs=doc.sheets[o[0].si].cells; if(o[1]) cs[o[0].a]=o[1]; else delete cs[o[0].a]; });
+  try{ return sets.map(s=>{ back(); for(const k in s) putRaw(k,s[k]); vals={}; busy=new Set(); return ts.map(t=>{ if(!t) return {v:{e:'#REF!'},d:'#REF!'}; const v=cellValue(t.a,t.si); return {v,d:displayOfIn(t.si,t.a)}; }); }); }
+  finally{ back(); recalc(); }
+}
+function comparePlans(){ const p=plansOf(); syncPlan(); const b=p.list[0].set; return evalSets(p.list.map(x=>({...b,...x.set})),p.targets); }
+function diffText(t,a,b){ if(typeof a!=='number'||typeof b!=='number') return ''; const d=a-b; if(Math.abs(d)<1e-9*Math.max(1,Math.abs(b))) return ''; return (d>0?'+':'')+fmtNum(d,t.fmt==='raw'?'num':t.fmt); }
+function niceStep(x){ const e=Math.pow(10,Math.floor(Math.log10(x))), m=x/e; return (m>=5?5:m>=2?2:1)*e; }
+function buildLevers(){ // 見ている数字を左右する項目を、効きめの大きい順に
+  const p=plansOf(), seen=new Set(), list=[]; recalc(); for(const k of p.targets){ const q=punkey(k); if(q) for(const x of collectInputs(q.si,q.a)){ const id=x.si+'!'+x.a; if(!seen.has(id)){ seen.add(id); list.push(x); } } }
+  const now=evalSets([{}],p.targets)[0], b=p.list[0].set;
+  tryLevers=groupInputs(list).slice(0,60).map(g=>{ const keys=g.cells.map(a=>pkey(g.si,a)), base=keys.map((k,i)=>{ const raw=k in b? b[k] : rawIn(g.si,g.cells[i]); return readNum(raw); }), cs=doc.sheets[g.si].cells[g.cells[0]]||{}; return {...g,keys,base,fmt:cs.fmt||(/%\s*$/.test(cs.v||'')?'pct':/¥/.test(cs.v||'')?'yen':'num')}; }).filter(g=>g.base.some(x=>x));
+  const sets=tryLevers.map(g=>{ const s={}; g.keys.forEach((k,i)=>s[k]=String(g.base[i]*1.1)); return s; }), up=evalSets(sets,p.targets);
+  tryLevers.forEach((g,i)=>{ g.power=Math.max(0,...up[i].map((r,j)=>typeof r.v==='number'&&typeof now[j].v==='number'? Math.abs(r.v-now[j].v)/Math.max(1e-9,Math.abs(now[j].v)) : r.d!==now[j].d? 0.01 : 0)); });
+  tryLevers=tryLevers.filter(g=>g.power>1e-9).sort((x,y)=>y.power-x.power);
+  for(const g of tryLevers){ const x=g.base[0]; g.int=g.base.every(v=>Number.isInteger(v)&&Math.abs(v)<1e4); g.many=g.base.length>1;
+    if(g.many){ g.min=0; g.max=2; g.step=0.01; } else { const st=niceStep(Math.abs(x)/50); g.step=g.int? Math.max(1,Math.round(st)) : st; const top=Math.ceil(Math.abs(x)*2/g.step)*g.step; g.min=x<0?-top:0; g.max=x<0?0:top; if(g.fmt==='pct'&&x>0&&x<=1) g.max=Math.min(1,g.max); } }
+}
+function readNum(raw){ const t=String(raw??'').replace(/[¥,\s]/g,''); return /%$/.test(t)? parseFloat(t)/100||0 : parseFloat(t)||0; }
+function leverNow(g){ const v=g.keys.map(k=>readNum(getRaw(k))); if(!g.many) return v[0]; const i=g.base.findIndex(x=>x), m=v[i]/g.base[i]; return v.every((x,j)=>Math.abs(x-(g.int? Math.round(g.base[j]*m) : g.base[j]*m))<=(g.int?1:1e-6*Math.abs(g.base[j])+1e-9))? m : NaN; }
+function leverText(g,x){ const f=v=>fmtNum(+v.toPrecision(6),g.fmt); if(!g.many) return f(x); const v=g.keys.map(k=>readNum(getRaw(k))), lo=Math.min(...v), hi=Math.max(...v); return (lo===hi? f(lo) : f(lo)+'〜'+f(hi))+(x===x&&Math.abs(x-1)>1e-9?'（'+(+x.toFixed(2))+'倍）':''); }
+function setLever(g,x){ // つまみの値を表へ。元の案を動かしたら、自動で新しい案になる
+  const p=plansOf(); if(!trySliding){ pushUndo(); trySliding=true; }
+  if(p.cur===0){ if(!addPlan()){ toast('案は'+PLAN_MAX+'個までです。使わない案を消してください'); return false; } drawPlanTabs(); }
+  const b=p.list[0].set; g.keys.forEach((k,i)=>{ if(!(k in b)) b[k]=getRaw(k); let v=g.many? g.base[i]*x : x; v=Math.abs(v-g.base[i])<1e-12? g.base[i] : g.int? Math.round(num15(v)) : +v.toPrecision(12); putRaw(k,v===g.base[i]? b[k] : rawLike(b[k],v)); });
+  syncPlan(); return true; }
+function tryOpen(){ const e=$('tryp'); return !!e&&!e.hidden; }
+function toggleTry(on){ if(READONLY||REVIEW) return; if(editing) endEdit(true); const e=$('tryp'); on=on==null? e.hidden : on; e.hidden=!on; document.body.classList.toggle('ck-try',on); $('ftry').classList.toggle('on',on); if(on) drawTry(); applyFreeze(); }
+function drawPlanTabs(){ const p=plansOf(), el=$('tp-tabs'); if(!el) return; el.innerHTML=p.list.map((x,i)=>`<button data-p="${i}"${i===p.cur?' class="on"':''} title="${i?'もう一度押すと名前を変えられます':'元の数字'}">${escHtml(x.name)}</button>`).join('')+(p.list.length<PLAN_MAX?'<button data-p="new" title="いまの数字を写して、新しい案を作る">＋</button>':'');
+  $('tp-del').hidden=p.cur===0; }
+function drawTry(){ if(!tryOpen()) return; const p=plansOf(); syncPlan(); buildLevers(); drawPlanTabs(); const more=tryLevers.length>6, L=tryAll? tryLevers : tryLevers.slice(0,6);
+  $('tp-lev').innerHTML=L.map((g,i)=>`<div class="tp-l"><div><span>${escHtml(g.label)}</span><output></output></div><input type="range" data-l="${i}" min="${g.min}" max="${g.max}" step="any" aria-label="${escHtml(g.label)}"></div>`).join('')+(more?`<button class="fbtn" id="tp-more">${tryAll?'少なくする':'ほかの数字も出す（あと'+(tryLevers.length-6)+'）'}</button>`:'')
+    +(tryLevers.length?'':'<div class="note">見る数字を左右する「手で入れた数字」が見つかりません。</div>'); updateTry(); }
+function updateTry(){ if(!tryOpen()) return; const p=plansOf(), ts=p.targets.map(targetInfo), b=p.list[0].set, was=p.cur? evalSets([b],p.targets)[0] : null;
+  $('tp-res').innerHTML=ts.map((t,i)=>{ if(!t) return ''; const v=vals[t.si+'!'+t.a], d=was? diffText(t,v,was[i].v)||(displayOfIn(t.si,t.a)!==was[i].d&&typeof v!=='number'?'元は '+was[i].d:'') : ''; return `<div class="tp-r"><span>${escHtml(t.label)}</span><b>${escHtml(displayOfIn(t.si,t.a)||'-')}</b><small>${escHtml(d)}</small><button data-x="${i}" title="外す" aria-label="${escHtml(t.label)}を外す">×</button></div>`; }).join('');
+  $('tp-lev').querySelectorAll('[data-l]').forEach(r=>{ const g=tryLevers[+r.dataset.l]; if(!g) return; const x=leverNow(g); if(document.activeElement!==r||!trySliding) r.value=x===x? x : 1; r.previousElementSibling.lastElementChild.textContent=leverText(g,x); r.closest('.tp-l').classList.toggle('chg',g.keys.some((k,i)=>k in b&&getRaw(k)!==b[k])); }); }
+let tryRaf=0;
+function wireTry(){ const e=$('tryp'); if(!e) return; $('ftry').onclick=()=>toggleTry(); $('tp-close').onclick=()=>toggleTry(false);
+  $('tp-lev').addEventListener('input',ev=>{ const r=ev.target.closest('[data-l]'); if(!r) return; const g=tryLevers[+r.dataset.l], mid=g.many?1:g.base[0]; let x=+r.value; x=Math.abs(x-mid)<(g.max-g.min)*0.012? mid : num15(Math.round(x/g.step)*g.step); if(!setLever(g,x)) return; cancelAnimationFrame(tryRaf); tryRaf=requestAnimationFrame(()=>{ recalc(); refreshCells(); markDirty(); updateTry(); }); });
+  $('tp-lev').addEventListener('change',ev=>{ if(!ev.target.closest('[data-l]')) return; trySliding=false; ev.target.blur(); cancelAnimationFrame(tryRaf); recalc(); refreshCells(); markDirty(); updateTry(); });
+  $('tp-lev').addEventListener('click',ev=>{ if(ev.target.id==='tp-more'){ tryAll=!tryAll; drawTry(); } });
+  $('tp-res').addEventListener('click',ev=>{ const x=ev.target.closest('[data-x]'); if(x){ pushUndo(); plansOf().targets.splice(+x.dataset.x,1); markDirty(); drawTry(); } });
+  $('tp-add').onclick=()=>{ const a=addrOf(cur.r,cur.c), k=pkey(doc.active,a), p=plansOf(); if(!/^=/.test(rawOf(a))){ toast('表の中の、式が入ったセルを選んでから押してください'); return; } if(p.targets.includes(k)){ toast('もう入っています'); return; } pushUndo(); p.targets.push(k); markDirty(); drawTry(); };
+  $('tp-tabs').addEventListener('click',ev=>{ const b=ev.target.closest('[data-p]'); if(!b) return; const p=plansOf();
+    if(b.dataset.p==='new'){ pushUndo(); addPlan('',true); } else { const i=+b.dataset.p; if(i===p.cur){ if(!i) return; const n=prompt('案の名前',p.list[i].name); if(n==null||!n.trim()) return; pushUndo(); p.list[i].name=n.trim().slice(0,30); drawPlanTabs(); markDirty(); return; } pushUndo(); usePlan(i); } commit(); drawTry(); });
+  $('tp-del').onclick=()=>{ const p=plansOf(); if(!p.cur) return; const n=p.list[p.cur].name; pushUndo(); dropPlan(p.cur); commit(); drawTry(); toast('「'+n+'」を消しました（⌘Zで戻せます）'); };
+  $('tp-cmp').onclick=showCompare;
+}
+function changedRows(){ // どの案がどの数字を変えたか
+  const p=plansOf(), b=p.list[0].set, keys=Object.keys(b).filter(k=>p.list.some(x=>k in x.set)).map(k=>({q:punkey(k)})).filter(x=>x.q).map(x=>({si:x.q.si,a:x.q.a}));
+  return groupInputs(keys).filter(g=>!/をまとめて$/.test(g.label)).map(g=>{ const c=doc.sheets[g.si].cells[g.cells[0]]||{}, fmt=c.fmt||(/%\s*$/.test(c.v||'')?'pct':'num'), f=v=>fmtNum(+v.toPrecision(6),fmt);
+    return {label:g.label,fmt,vals:p.list.map(x=>g.cells.map(a=>{ const k=pkey(g.si,a); return readNum(k in x.set? x.set[k] : b[k]); })),text:v=>{ const lo=Math.min(...v),hi=Math.max(...v); return lo===hi? f(lo) : f(lo)+'〜'+f(hi); }}; }); }
+function showCompare(){ const p=plansOf(); syncPlan(); if(p.list.length<2){ toast('つまみを動かすと、案ができます'); return; } const r=comparePlans(), ts=p.targets.map(targetInfo), ch=changedRows();
+  openModal(`<h3>案を比べる</h3><div style="overflow:auto"><table class="cmp"><thead><tr><th></th>${p.list.map((x,i)=>`<th${i===p.cur?' class="on"':''}>${escHtml(x.name)}</th>`).join('')}</tr></thead><tbody>
+    ${ts.map((t,j)=>t?`<tr><th>${escHtml(t.label)}</th>${r.map((q,i)=>`<td><b>${escHtml(q[j].d||'-')}</b>${i?`<small>${escHtml(diffText(t,q[j].v,r[0][j].v))}</small>`:''}</td>`).join('')}</tr>`:'').join('')}
+    <tr class="sec"><th colspan="${p.list.length+1}">変えたところ</th></tr>
+    ${ch.map(g=>`<tr><th>${escHtml(g.label)}</th>${g.vals.map((v,i)=>{ const same=i&&v.every((x,k)=>x===g.vals[0][k]); return `<td${same?' class="same"':''}>${same?'同じ':escHtml(g.text(v))}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="modal-btns"><button class="m-cancel" id="m-cancel">閉じる</button><button class="m-save" id="m-go">この比較をシートにする</button></div><div class="note" style="text-align:right">シートにすると、グラフやスライドに書き出せます</div>`,true);
+  $('m-go').onclick=()=>{ closeModal(); compareSheet(r,ts,ch); }; }
+function compareSheet(r,ts,ch){ const p=plansOf(); pushUndo(); const s=newSheet(uniqueSheetName('案の比較'),30,Math.max(10,p.list.length+3)); s.colW={0:280}; s.freeze={r:0,c:1}; tset(s,'A1','案の比較',{bold:1}); tset(s,'A3','見る数字',{bold:1,fill:'header'}); p.list.forEach((x,i)=>{ s.colW[i+1]=140; tset(s,addrOf(2,i+1),x.name,{bold:1,fill:'header',align:'r'}); });
+  let n=3; ts.forEach((t,j)=>{ if(!t) return; tset(s,addrOf(n,0),t.label); r.forEach((q,i)=>{ const v=q[j].v; if(typeof v==='number') tset(s,addrOf(n,i+1),+v.toPrecision(12),{fmt:t.fmt||'num'}); else tset(s,addrOf(n,i+1),q[j].d,{align:'r'}); }); n++; });
+  n++; tset(s,addrOf(n,0),'変えたところ',{bold:1,fill:'header'}); p.list.forEach((_,i)=>{ s.cells[addrOf(n,i+1)]={fill:'header'}; }); n++; ch.forEach(g=>{ tset(s,addrOf(n,0),g.label); g.vals.forEach((v,i)=>{ if(v.every(x=>x===v[0])) tset(s,addrOf(n,i+1),+v[0].toPrecision(12),{fmt:g.fmt}); else tset(s,addrOf(n,i+1),g.text(v),{align:'r'}); }); n++; });
+  s.cells[addrOf(n+1,0)]={v:'この表は作った時点の数字です。案を変えたら作り直してください'}; doc.sheets.push(s); doc.active=doc.sheets.length-1; cur={r:0,c:0}; selA=null; toggleTry(false); recalc(); buildGrid(); markDirty(); toast('「'+s.name+'」を作りました'); }
+function expandSet(set){ // AI用: {'B4':1200,'B4:M4':'x1.1'} → セルごとの値
+  const o={}; for(const k in set){ const q=readRef(k); if(!q) throw new Error('セルを読めません: '+k); const m=/^[x×*]\s*([\d.]+)$/i.exec(String(set[k]).trim()); q.cells.forEach(a=>{ const raw=rawIn(q.si,a); if(/^=/.test(raw)) throw new Error('式のセルは変えられません: '+a); if(m){ if(raw!=='') o[pkey(q.si,a)]=rawLike(raw,readNum(raw)*+m[1]); } else o[pkey(q.si,a)]=String(set[k]); }); } return o; }
+function compareSets(plans,targets){ recalc(); const ts=(targets&&targets.length? targets : plansOf().targets).map(t=>{ const q=readRef(t); if(!q) throw new Error('セルを読めません: '+t); return pkey(q.si,q.cells[0]); }), names=['元の案',...plans.map((p,i)=>p.name||'案'+(i+1))], r=evalSets([{},...plans.map(p=>expandSet(p.set||{}))],ts);
+  return ts.map((k,j)=>{ const t=targetInfo(k); return {target:k,label:t?t.label:'',results:r.map((q,i)=>({plan:names[i],value:q[j].v&&q[j].v.e? q[j].v.e : q[j].v,display:q[j].d,...(i?{diff:diffText(t,q[j].v,r[0][j].v)}:{})}))}; }); }
 
 // ==== グラフ: 見た目は SlideKit と同じ部品で描く。スライドにすると PowerPoint のグラフになる ====
 const TOTAL_RE=/(合計|小計|総計|^計$|^total$)/i;
@@ -2355,6 +2510,8 @@ function sortRange(byCol,asc,fixedRange,skipHeader){
     return asc? cmp : -cmp;
   });
   pushUndo();
+  const tangled=(sheet().merges||[]).filter(g=>overlaps(g,{r1:start,r2:s.r2,c1:s.c1,c2:s.c2})); tangled.forEach(g=>splitMerge(sheet(),doc.active,g));   // 結合したままでは並べ替えられない
+  if(tangled.length) toast('並べ替えのため、結合'+tangled.length+'か所をほどいて値を入れました（⌘Zで戻せます）');
   const buf={};
   for(let i=0;i<idx.length;i++){
     const srcR=idx[i], dstR=start+i;
@@ -2773,6 +2930,8 @@ function wireEvents(){
   $('fpivot').onclick=showPivotModal;
   $('fgoal').onclick=()=>showGoalModal();
   $('ffrz').onclick=toggleFreeze;
+  $('fmerge').onclick=toggleMerge;
+  wireTry();
   $('fkakei').onclick=showKakeiModal;
   $('fchart').onclick=showChartModal;
   $('frowa').onclick=()=>{ pushUndo(); sheet().rows+=10; buildGrid(); markDirty(); };
@@ -2802,9 +2961,9 @@ function wireEvents(){
     });
   }
   const excelDialog=$('excelExport');
-  $('bxls').onclick=()=>excelDialog.showModal();
+  $('bxls').onclick=()=>{ $('excelSplitRow').hidden=!doc.sheets.some(s=>s.merges&&s.merges.length); excelDialog.showModal(); };
   excelDialog.addEventListener('keydown',e=>e.stopPropagation());
-  for(const [id,save] of [['excelFormulas',exportXlsx],['excelValues',exportXls]]){
+  for(const [id,save] of [['excelFormulas',()=>exportXlsx($('excelSplit').checked&&!$('excelSplitRow').hidden)],['excelValues',exportXls]]){
     $(id).onclick=()=>{
       try{save();excelDialog.close();}
       catch(error){alert('Excelに書き出せませんでした。'+error.message);}
@@ -3242,9 +3401,13 @@ window.CalcKit={
   buildChartSpec,buildChartSlideHtml,
   kakei:{parse(text){ const rows=parseCSV(text), g=guessColumns(rows); return {columns:g,...kakeiParse(rows,g)}; },add:kakeiAdd,reclass:kakeiReclass},
   decodeText,
+  merge(range){ if(READONLY) return false; const q=readRef(range), A=parseAddr(q.cells[0]), B=parseAddr(q.cells[q.cells.length-1]); cur={r:B.r,c:B.c}; selA=A; toggleMerge(); return true; },
+  get merges(){ return sheet().merges||[]; },
   freeze(r,c){ if(READONLY) return false; if(r||c) sheet().freeze={r:r||0,c:c||0}; else delete sheet().freeze; applyFreeze(); markDirty(); return true; },
   inputsOf(target){ return goalInputs(target).map(publicLever); },
   goalSeek,
+  compare:compareSets,
+  plans:{open:toggleTry,get data(){ return plansOf(); },add(name,set){ const o=expandSet(set||{}); pushUndo(); if(!addPlan(name)) return false; const b=doc.plans.list[0].set; for(const k in o){ if(!(k in b)) b[k]=getRaw(k); putRaw(k,o[k]); } commit(); drawTry(); return true; },use(i){ pushUndo(); usePlan(i); commit(); drawTry(); },drop(i){ pushUndo(); dropPlan(i); commit(); drawTry(); },compare:comparePlans},
   get functions(){ return [...CK_FUNCS].sort(); },
   loadTemplate,usedRange,
   addCondRule,removeCondRule,clearCondRules,

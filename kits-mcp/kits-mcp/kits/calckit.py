@@ -12,6 +12,8 @@
   calckit_import_xlsx(xlsx_path, out?)   … .xlsx を .calc.json にする（Chrome）
   calckit_values(path, sheet?, range?)   … 計算済みの値を返す（Chrome・readonly 埋め込み）
   calckit_goal_seek(path, target, goal?, change?) … 目標の値からの逆算（2027-01-02。Chrome・書き込まない）
+  calckit_compare(path, plans, targets?)  … 案ごとの結果を並べる（2027-01-02。Chrome・書き込まない）
+  calckit_compare(path, plans, targets?)  … 案ごとの結果を並べる（2027-01-02。Chrome・書き込まない）
   calckit_to_xlsx(path, out?)            … 式ごと .xlsx に（CalcKit/calc_to_xlsx.py）
   calckit_to_pptx(path, sheet?, range?, title?, out?) … SlideKit 形式の PPTX に（buildSlideHtml→html_to_pptx.py）
 """
@@ -112,6 +114,26 @@ def register(mcp):
         return _call_view(doc, sheet, "", body)
 
     @mcp.tool()
+    def calckit_compare(path: str, plans: list[dict], targets: list[str] | None = None, sheet: str = "") -> dict:
+        """いくつかの案で数字を変えた時の結果を並べる（ファイルは書き換えない）。
+        plans=[{"name":"値上げ案","set":{"B4":1200}},{"name":"客数増","set":{"B4:M4":"x1.1"}}]。値は数字・"5%"・今の何倍かを表す "x1.1"。式のセルは変えられない。
+        targets=見るセル（['N21','N22']）。省くと、表に登録された「見る数字」。別シートは 'シート名!B4'。
+        返り: {targets:[{target,label,results:[{plan,value,display,diff}]}]}。先頭はいつも「元の案」、diff は元の案との差。"""
+        doc = _files.read_json(path)
+        body = _COMPARE_BODY.replace("__A__", json.dumps([plans, targets or []], ensure_ascii=False))
+        return _call_view(doc, sheet, "", body)
+
+    @mcp.tool()
+    def calckit_compare(path: str, plans: list[dict], targets: list[str] | None = None, sheet: str = "") -> dict:
+        """いくつかの案で数字を変えた時の結果を並べる（ファイルは書き換えない）。
+        plans=[{"name":"値上げ案","set":{"B4":1200}},{"name":"客数増","set":{"B4:M4":"x1.1"}}]。値は数字・"5%"・今の何倍かを表す "x1.1"。式のセルは変えられない。
+        targets=見るセル（['N21','N22']）。省くと、表に登録された「見る数字」。別シートは 'シート名!B4'。
+        返り: {targets:[{target,label,results:[{plan,value,display,diff}]}]}。先頭はいつも「元の案」、diff は元の案との差。"""
+        doc = _files.read_json(path)
+        body = _COMPARE_BODY.replace("__A__", json.dumps([plans, targets or []], ensure_ascii=False))
+        return _call_view(doc, sheet, "", body)
+
+    @mcp.tool()
     def calckit_to_xlsx(path: str, out_path: str = "") -> dict:
         """.calc.json を式ごと .xlsx にする（CalcKit/calc_to_xlsx.py を openpyxl 入りの python3 で呼ぶ）。
         式（SUM/IF/VLOOKUP・シート間参照）は生きた式のまま、¥/%/日付書式・太字・揃え・プルダウン・列幅も入る。
@@ -207,6 +229,24 @@ if(want){ var si=names.indexOf(want); if(si<0) return JSON.stringify({__err:'no-
 var A=__A__;
 if(A[1]===null||!A[2]) return JSON.stringify({target:A[0],value:window.CalcKit.val(A[0]),inputs:window.CalcKit.inputsOf(A[0])});
 return JSON.stringify(window.CalcKit.goalSeek(A[0],A[1],A[2],A[3]));
+"""
+
+# 案の比較。数字を一時的に差し替えて計算し、元へ戻すだけ
+_COMPARE_BODY = r"""
+try{ window.CalcKit.loadDocument(doc); }catch(e){ return JSON.stringify({__err:'load:'+String(e&&e.message||e)}); }
+var names=window.CalcKit.sheetNames();
+if(want){ var si=names.indexOf(want); if(si<0) return JSON.stringify({__err:'no-sheet',names:names}); window.CalcKit.switchSheet(si); }
+var A=__A__;
+try{ return JSON.stringify({targets:window.CalcKit.compare(A[0],A[1])}); }catch(e){ return JSON.stringify({__err:String(e&&e.message||e)}); }
+"""
+
+# 案の比較。数字を一時的に差し替えて計算し、元へ戻すだけ
+_COMPARE_BODY = r"""
+try{ window.CalcKit.loadDocument(doc); }catch(e){ return JSON.stringify({__err:'load:'+String(e&&e.message||e)}); }
+var names=window.CalcKit.sheetNames();
+if(want){ var si=names.indexOf(want); if(si<0) return JSON.stringify({__err:'no-sheet',names:names}); window.CalcKit.switchSheet(si); }
+var A=__A__;
+try{ return JSON.stringify({targets:window.CalcKit.compare(A[0],A[1])}); }catch(e){ return JSON.stringify({__err:String(e&&e.message||e)}); }
 """
 
 # ブラウザ側で選択範囲の SlideKit HTML を作る本体。

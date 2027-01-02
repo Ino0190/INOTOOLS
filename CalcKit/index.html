@@ -22,12 +22,12 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .hbtn:hover{border-color:var(--accent);color:var(--accent)}
 #bsave.dirty{background:rgba(231,76,60,.25)!important;border-color:#E74C3C!important;color:#E74C3C!important}
 /* 数式バー＋書式ツールバー */
-.fxbar{position:fixed;top:48px;left:0;right:0;z-index:100;height:42px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.fxbar{position:fixed;top:48px;left:0;right:0;z-index:100;height:42px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px;padding:0 10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 #fx-addr{flex:none;width:76px;text-align:center;font-size:14px;border:1px solid var(--border);border-radius:6px;padding:5px 4px;color:var(--muted);background:#fff;font-family:ui-monospace,Menlo,monospace}
-#fx{flex:1 0 180px;min-width:0;font-size:15px;border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-family:ui-monospace,Menlo,monospace;color:var(--text)}
+#fx{flex:1 0 130px;min-width:0;font-size:15px;border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-family:ui-monospace,Menlo,monospace;color:var(--text)}
 #fx:focus{outline:none;border-color:var(--accent)}
 .sep{width:1px;height:20px;background:var(--border);margin:0 4px;flex:none}
-.fbtn{background:#fff;border:1px solid var(--border);color:var(--muted);flex:none;min-width:34px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;white-space:nowrap}
+.fbtn{background:#fff;border:1px solid var(--border);color:var(--muted);flex:none;min-width:30px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;white-space:nowrap}
 .fbtn:hover{border-color:var(--accent);color:var(--accent)}
 /* グリッド */
 #grid-wrap{position:fixed;top:90px;left:0;right:0;bottom:36px;overflow:auto;background:#fff}
@@ -47,6 +47,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 #excelExport button{font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:white;color:var(--text);cursor:pointer}
 #excelExport>button{display:block;width:100%;margin-top:8px;text-align:left}
 #excelExport button:is(:hover,:focus-visible){border-color:var(--accent);color:var(--accent)}
+#excelSplitRow{display:block;font-size:14px;margin:8px 2px 14px}#excelSplitRow[hidden]{display:none}#excelSplitRow small{display:block;color:var(--muted);margin:3px 0 0 22px;line-height:1.5}
 #excelExport form{margin-top:12px;text-align:right}
 </style>
 <style>
@@ -101,6 +102,8 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 #grid-t td.sel.cur{background:#fff}
 #grid-t thead th.hl,#grid-t tbody th.hl{background:#dbe7f3;color:var(--accent);font-weight:700}
 .colgrip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:5}
+#grid-t td.mg{white-space:normal;line-height:1.4}
+#grid-t td.mgc{color:#8795a8}
 /* 折り返しセル（行の高さは中身に合わせて伸びる） */
 #grid-t td.wrap{white-space:normal;word-break:break-word;height:auto;min-height:30px;padding:4px 8px;line-height:1.45}
 /* セル編集オーバーレイ */
@@ -152,6 +155,35 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 #fnh .sig code{font-family:ui-monospace,Menlo,monospace}
 #fnh .sig code b{color:var(--accent)}
 #fnh .sig div{color:var(--muted);font-size:13px}
+/* 試す（つまみと案） */
+.hbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#tryp{position:fixed;z-index:90;right:0;top:90px;bottom:36px;width:340px;background:#fff;border-left:1px solid var(--border);overflow:auto;padding:12px 14px 20px}
+#tryp[hidden]{display:none}
+.ck-try #grid-wrap{right:340px}
+.tp-h{display:flex;align-items:center;gap:6px;font-size:16px}.tp-h b{flex:1;color:var(--accent)}
+#tp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#tp-tabs button{border:1px solid var(--border);background:#f1f5f9;color:var(--muted);border-radius:6px;padding:5px 10px;font:inherit;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tp-tabs button.on{background:#fff;border-color:var(--accent);color:var(--accent);font-weight:700}
+.tp-s{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:14px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.tp-s .fbtn{font-size:12px;padding:2px 8px}
+.tp-r{display:grid;grid-template-columns:1fr auto 20px;gap:0 8px;padding:7px 0;border-bottom:1px solid #eef2f6;font-size:14px;align-items:baseline}
+.tp-r b{font-size:17px;font-variant-numeric:tabular-nums;text-align:right}
+.tp-r small{grid-column:1/3;text-align:right;color:var(--accent);font-size:13px;min-height:0;font-variant-numeric:tabular-nums}
+.tp-r button{grid-column:3;grid-row:1;border:none;background:none;color:#94a3b8;cursor:pointer;font-size:15px;padding:0}
+.tp-l{padding:9px 0 5px;font-size:14px}
+.tp-l>div{display:flex;justify-content:space-between;gap:10px}
+.tp-l output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tp-l.chg output{color:var(--accent);font-weight:700}
+.tp-l input{width:100%;height:28px;accent-color:var(--accent);cursor:pointer}
+#tryp .note{font-size:13px;color:var(--muted);padding:8px 0}
+.cmp{border-collapse:collapse;width:100%;font-size:14px}
+.cmp th,.cmp td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp tbody th{text-align:left;font-weight:400}
+.cmp thead th.on{color:var(--accent)}
+.cmp small{display:block;color:var(--accent);font-size:12px}
+.cmp .same{color:#94a3b8}
+.cmp tr.sec th{color:var(--muted);font-size:13px;padding-top:16px}
+@media(max-width:760px){#tryp{left:0;top:auto;width:auto;height:54vh;border-left:none;border-top:1px solid var(--border);box-shadow:0 -6px 20px rgba(0,0,0,.1)}.ck-try #grid-wrap{right:0;bottom:calc(36px + 54vh)}}
 /* 逆算・グラフ */
 .modal .gs-row{display:flex;gap:10px;align-items:end}
 .modal .gs-row>div{flex:1;min-width:0}
@@ -206,6 +238,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
     <option value="subsc">サブスクの収支</option>
     <option value="kakei">家計簿</option>
   </select>
+  <button class="hbtn" id="ftry" title="つまみで数字を動かして結果を見る。案として残して比べられる">試す</button>
   <button class="hbtn" id="fgoal" title="目標の値から、客数や単価などをいくつにすればよいかを求める">逆算</button>
   <button class="hbtn" id="fchart" title="選んだ範囲をグラフにする。スライドや画像に書き出せる">グラフ</button>
   <button class="hbtn" id="fkakei" title="カードや銀行のCSVを、費目を付けて明細に足す" hidden>明細を取り込む</button>
@@ -219,6 +252,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 <dialog id="excelExport" aria-labelledby="excelExportTitle">
   <h2 id="excelExportTitle">Excelに書き出す</h2>
   <button type="button" id="excelFormulas">数式を残して編集（.xlsx）</button>
+  <label id="excelSplitRow" hidden><input type="checkbox" id="excelSplit" checked> 結合をほどいて、各行に値を入れる<small>Excelで並べ替えや絞り込みができる表になります。外すと見た目は結合のまま、計算だけ合うようにします</small></label>
   <button type="button" id="excelValues">計算結果だけを渡す（.xls）</button>
   <form method="dialog"><button>キャンセル</button></form>
 </dialog>
@@ -240,6 +274,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
   <button class="fbtn" id="fvt" title="上揃え">⍐</button>
   <button class="fbtn" id="fvm" title="上下中央">⊟</button>
   <button class="fbtn" id="fvb" title="下揃え">⍗</button>
+  <button class="fbtn" id="fmerge" title="選んだ範囲を1つのセルにまとめる（もう一度でほどく）。まとめても計算と絞り込みは全部の行に効く">結合</button>
   <button class="fbtn" id="fwrap" title="折り返して全体を表示">折返</button>
   <span class="sep"></span>
   <button class="fbtn" id="fdd" title="プルダウンの選択肢を設定">選択肢▾</button>
@@ -281,11 +316,17 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
   <button class="fp-b" id="fp-off">フィルタを外す</button>
 </div>
 <div id="fnh" hidden></div>
+<aside id="tryp" hidden aria-label="試す">
+  <div class="tp-h"><b>試す</b><button id="tp-cmp" class="fbtn">比べる</button><button id="tp-close" class="fbtn" aria-label="閉じる">×</button></div>
+  <div id="tp-tabs"></div>
+  <div class="tp-s">見る数字 <button class="fbtn" id="tp-add" title="表で選んだ式のセルを、ここに足す">＋選んだセル</button></div><div id="tp-res"></div>
+  <div class="tp-s">つまみ <button class="fbtn" id="tp-del" hidden>この案を消す</button></div><div id="tp-lev"></div>
+</aside>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <!-- 公開版の印（任意）。あれば、入っていないキットのボタンを隠す -->
 <script src="../kits-public.js"></script>
 <!-- .xlsx 読み込み用（SheetJS 0.20.3・同梱・CDNなし・file://で動く） -->
 <script src="xlsx.full.min.js"></script>
-<script src="calc.js?v=20270102-3"></script>
+<script src="calc.js?v=20270102-4"></script>
 </body>
 </html>
