@@ -1,9 +1,9 @@
 # INO TOOLS
 
-ブラウザとlocalhostで使える7つのローカルツールです。
+ブラウザとlocalhostで使える8つのローカルツールです。
 [作例からツールを選ぶ](https://ino0190.github.io/INOTOOLS/)
 
-トップで7本の操作動画を再生できます。ブラウザで開けるツールが6本、Macで起動するPictureKitが1本あります。
+トップで8本の操作動画を再生できます。ブラウザで開けるツールが7本、Macで起動するPictureKitが1本あります。
 
 | キット | 用途 | URL |
 |---|---|---|
@@ -12,6 +12,7 @@
 | BezierKit | 画像トレース・可変線幅に対応したベジェ描画・資料用アイコン178個 | <https://ino0190.github.io/INOTOOLS/BezierKit/> |
 | CadKit | スケッチ拘束・押し出し・回転・STEP入出力・三面図に対応したブラウザ3D CAD | <https://ino0190.github.io/INOTOOLS/CadKit/> |
 | SketchKit | iPadとApple Pencil向けの、横に長い巻物に描くスケッチ | <https://ino0190.github.io/INOTOOLS/SketchKit/> |
+| MovieKit | 録画のカット編集・字幕・矢印・拡大・MP4書き出し | <https://ino0190.github.io/INOTOOLS/MovieKit/> |
 | CaptureKit | 制作フォルダのSVG・画像を横断閲覧、Macでは画面撮影・録画 | <https://ino0190.github.io/INOTOOLS/CaptureKit/assets.html> |
 | PictureKit | RAW現像・非破壊補正・JPEG書き出し（Mac用） | <https://ino0190.github.io/INOTOOLS/PictureKit/> |
 
@@ -19,6 +20,10 @@
 - BezierKitの[アイコン一覧](https://ino0190.github.io/INOTOOLS/BezierKit/icons.html)
 - CaptureKitの制作画像一覧はブラウザで使えます。画面撮影・録画とPictureKitの写真現像はMacで起動します（[CaptureKitの使い方](CaptureKit/README.md)・[PictureKitの使い方](PictureKit/README.md)）。
 - 手元に置いて使うときの入口は `kits.html` です。ダブルクリックで開きます。
+
+## AIから使う
+
+CadKit・SlideKit・BezierKit・CalcKit・PictureKit・CaptureKitの6本は、MCPに対応したAIから操作できます。つなぎ方は [kits-mcp](kits-mcp/README.md) を見てください。
 
 ## 使い方
 

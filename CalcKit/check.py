@@ -44,7 +44,7 @@ def main():
         assert 0.1 < st["rate"] < 0.45, f"利益率の筋が悪い: {st}"
         assert st["cum1"] < 0 < st["cum12"], f"初期投資の回収の筋（初月マイナス→年度内回収）: {st}"
         print(f"OK 初期描画 {st['name']} 4月売上={st['sales']} 通年営業利益=+{st['profit']:,.0f}"
-              f"（利益率{st['rate']*100:.0f}%・初期投資480万は年度内回収）")
+              f"（利益率{st['rate']*100:.0f}%・初期費用240万は年度内回収）")
 
         # 借入返済: 利息は残りに対してかかる（残高再帰=素の式で組めることの実証）
         ln = ev(sock, "({i1:window.CalcKit.val('B24'),"       # 初月利息 300万×2.5%/12
@@ -236,7 +236,7 @@ def main():
         print(f"OK グラフデータ生成 labels={ch['labels']} series={ch['series']}")
 
         # 収支デモをグラフ化（数値系列が拾える・100万超は万円スケール）
-        ch2 = ev(sock, "(function(){var K=window.CalcKit;K.select('A3','M7');"
+        ch2 = ev(sock, "(function(){var K=window.CalcKit;K.select('A3','M9');"
                        "var d=K.buildChartData();"
                        "return {s:d.series.length,l:d.labels.length,unit:d.unit,"
                        "mx:Math.max.apply(null,d.series.map(function(e){return Math.max.apply(null,e.values)}))};})()")
@@ -250,8 +250,8 @@ def main():
                        "return {s:d.series.length,l:d.labels.length,"
                        "names:d.series.map(function(e){return e.name}).join('|')};})()")
         assert ch3["l"] == 12 and 2 <= ch3["s"] <= 8, f"カレント領域: {ch3}"  # 合計列は自動除外→月×12
-        assert "FitBase" not in ch3["names"], f"タイトル行が混入: {ch3}"
-        assert "会員数" not in ch3["names"], f"円でない系列（人数）が万円軸に混入: {ch3}"
+        assert "藤沢駅前カフェ" not in ch3["names"], f"タイトル行が混入: {ch3}"
+        assert "来客数" not in ch3["names"], f"円でない系列（人数）が万円軸に混入: {ch3}"
         print(f"OK カレント領域 単一セル→周辺の塊のみ・合計列除外・円系列のみ（{ch3['names']}）")
 
         # 孤立セル（A1タイトル）にカーソル→一番大きい塊を使う。系列名が列名(B,C,D…)にならない
@@ -259,7 +259,7 @@ def main():
                        "var d=K.buildChartData();"
                        "return {s:d.series.length,names:d.series.map(function(e){return e.name}).join('|'),"
                        "l0:d.labels[0]};})()")
-        assert "月会費売上" in ch4["names"] and "利益率" not in ch4["names"], f"最大塊: {ch4}"
+        assert "飲食売上" in ch4["names"] and "利益率" not in ch4["names"], f"最大塊: {ch4}"
         assert not any(n in ("B", "C", "D") for n in ch4["names"].split("|")), f"列名系列が残存: {ch4}"
         print(f"OK 孤立セルから→最大の塊（先頭ラベル={ch4['l0']}・系列に実名）")
 
@@ -268,8 +268,8 @@ def main():
                       "var p=K.buildPieData();"
                       "return {n:p.slices.length,names:p.slices.map(function(s){return s.name}).join('|'),"
                       "ok:p.slices.every(function(s){return s.value>0})};})()")
-        assert pi["n"] == 6 and pi["names"].startswith("家賃|トレーナー人件費") and pi["ok"], f"円グラフ: {pi}"
-        assert "機材修理・追加" in pi["names"], f"空欄あり行が拾えていない: {pi}"
+        assert pi["n"] == 6 and pi["names"].startswith("家賃|人件費") and pi["ok"], f"円グラフ: {pi}"
+        assert "設備の修理・追加" in pi["names"], f"空欄あり行が拾えていない: {pi}"
         print(f"OK 円グラフ 費用の内訳6系列（系列合計の構成比・ヘッダ行なし/空欄月ありでも自動判定）")
 
         # テンプレート切替: 工数計算→単価表VLOOKUP＋レベルはプルダウン
