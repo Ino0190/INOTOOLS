@@ -15,7 +15,7 @@ from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-FMT = {'num': '#,##0', 'yen': '"¥"#,##0;-"¥"#,##0', 'pct': '0.0%',
+FMT = {'num': '#,##0', 'int': '#,##0', 'yen': '"¥"#,##0;-"¥"#,##0', 'pct': '0.0%',
        'dec2': '#,##0.00', 'date': 'yyyy-mm-dd'}
 DATE_RE = re.compile(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$')
 NUM_RE = re.compile(r'^-?[\d,]+(\.\d+)?$')
@@ -214,6 +214,9 @@ def convert(doc, out_path):
                     ws.add_data_validation(dv)
                     dvs[key] = dv
                 dvs[key].add(cell)
+        z = s.get('freeze')  # 見出しの固定
+        if isinstance(z, dict) and (z.get('r') or z.get('c')):
+            ws.freeze_panes = '%s%d' % (get_column_letter((z.get('c') or 0) + 1), (z.get('r') or 0) + 1)
         f = s.get('filter')  # 見出し行のフィルタ → Excelのオートフィルタ（絞り込み状態は持ち越さない）
         if isinstance(f, dict) and all(isinstance(f.get(k), int) for k in ('r', 'r2', 'c1', 'c2')):
             ws.auto_filter.ref = '%s%d:%s%d' % (get_column_letter(f['c1'] + 1), f['r'] + 1,

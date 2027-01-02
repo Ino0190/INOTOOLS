@@ -888,6 +888,23 @@ def excel_compat():
         assert ev(sock, "document.getElementById('cell-ed').value") == "a", "1文字目が二重に入る"
         print("OK SUBTOTAL 絞り込みで 60→40→60・直接入力の1文字目")
         ev(sock, "document.getElementById('cell-ed').blur()")
+        # サブスクの収支: 表と、ここで別に計算した値が合う
+        price, m, cum = 980, 30.0, 0.0
+        for t in range(24):
+            e = m + 60 * 1.03 ** t - m * .05; av = (m + e) / 2
+            cum += av * price * (1 - .036) - av * 80 - 280000 - (1200000 if t == 0 else 0); m = e
+        sb = ev(sock, "(function(){var K=window.CalcKit;K.loadTemplate('subsc');return {m:K.val('Y20'),c:K.val('I13'),l:K.inputsOf('I13').length,g:K.goalSeek('I13',0,'B8').to[0]};})()")
+        assert abs(sb["m"] - m) < 1e-6 and abs(sb["c"] - cum) < 1e-3 and sb["l"] == 10 and 0.05 < sb["g"] < 0.5, f"サブスク: {sb} {m} {cum}"
+        print(f"OK サブスクの収支 24か月の利益¥{cum:,.0f}が別計算と一致・解約率{sb['g']*100:.1f}%で利益0")
+        # 家計簿: 取り込み・二重に入れない・カード引き落としは数えない・Shift_JIS
+        import base64 as _b
+        card = _b.b64encode('ご利用日,ご利用先など,ご利用額\r\n2027/04/03,駅前スーパー,"5,480"\r\n2027/04/09,なぞの店,3000\r\n,合計,"8,480"\r\n'.encode("cp932")).decode()
+        bank = "日付,摘要,お引出し,お預入れ,残高\n2027年4月10日,ﾐﾎﾝｶ-ﾄﾞ,\"60,000\",,1\n2027年4月25日,給与,,\"320,000\",2"
+        kk = ev(sock, "(function(){var K=window.CalcKit;K.loadTemplate('kakei');var b=Uint8Array.from(atob('" + card + "'),function(c){return c.charCodeAt(0)});"
+                      "var it=K.kakei.parse(K.decodeText(b.buffer)).out.concat(K.kakei.parse(" + json.dumps(bank, ensure_ascii=False) + ").out);"
+                      "var a=K.kakei.add(it,{clearSample:true}),d=K.kakei.add(it);return {a:a.added,d:[d.added,d.dup],inc:K.val('B6'),out:K.val('B7'),food:K.val('C13'),un:K.val('C25'),mo:K.val('B3')};})()")
+        assert kk == {"a": 4, "d": [0, 4], "inc": 320000, "out": 8480, "food": 5480, "un": 3000, "mo": 4}, f"家計簿: {kk}"
+        print("OK 家計簿 Shift_JISのCSV・二重取り込みなし・カード引き落としは数えない・未分類も合計に入る")
         # xlsx取り込み: 計算できる関数は式のまま残る。残せない式の数は表示に出る
         im = ev(sock, "(function(){var K=window.CalcKit,X=window.XLSX,wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([[3],[4]]);"
                       "[['B1','IFERROR(A1/A2,0)',0.75],['B2','INDEX(A1:A2,2)',4],['B3','SUMIFS(A1:A2,A1:A2,\">3\")',4],['B4','XIRR(A1:A2,A1:A2)',9]]"

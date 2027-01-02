@@ -8,7 +8,7 @@
 | キット | 用途 | URL |
 |---|---|---|
 | SlideKit | HTMLスライドの作成・編集・発表・PPTX変換（PPTXの取り込みも） | <https://ino0190.github.io/INOTOOLS/SlideKit/slide-template.html> |
-| CalcKit | 目標からの逆算・グラフ・複数シート・xlsxの読み書きに対応した表計算 | <https://ino0190.github.io/INOTOOLS/CalcKit/> |
+| CalcKit | 目標からの逆算・グラフ・xlsxの読み書きに対応した表計算。サブスクの収支と家計簿のひな形つき | <https://ino0190.github.io/INOTOOLS/CalcKit/> |
 | BezierKit | 画像トレース・可変線幅に対応したベジェ描画・資料用アイコン178個 | <https://ino0190.github.io/INOTOOLS/BezierKit/> |
 | CadKit | スケッチ拘束・押し出し・回転・STEP入出力・三面図に対応したブラウザ3D CAD | <https://ino0190.github.io/INOTOOLS/CadKit/> |
 | SketchKit | iPadとApple Pencil向けの、横に長い巻物に描くスケッチ | <https://ino0190.github.io/INOTOOLS/SketchKit/> |

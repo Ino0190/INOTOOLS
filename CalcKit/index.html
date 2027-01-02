@@ -38,7 +38,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 #grid-t thead th.corner{position:sticky;left:0;z-index:4;width:48px;min-width:48px}
 #grid-t tbody th.rh{position:sticky;left:0;z-index:2;background:#f1f5f9;color:var(--muted);font-size:14px;width:48px;min-width:48px;text-align:center;user-select:none;cursor:pointer}
 .rowgrip{position:absolute;bottom:-4px;left:0;width:100%;height:8px;cursor:row-resize;z-index:5}
-#grid-t thead th.ch{position:relative;cursor:pointer}
+#grid-t thead th.ch{cursor:pointer}
 #grid-t thead th.ch.fcol{background:#e6eef7;color:var(--accent)}
 #grid-wrap:focus{outline:none}
 #excelExport{margin:auto;padding:20px;width:min(340px,92vw);background:#fff;color:var(--text);border:1px solid var(--border);border-radius:10px}
@@ -189,6 +189,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 .ck-embed header{padding:0 12px}
 .ck-embed .brand{font-size:14px;margin-right:10px}
 </style>
+<style id="frz-css"></style>
 </head>
 <body>
 <header>
@@ -201,10 +202,13 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
     <option value="">新規/テンプレート…</option>
     <option value="blank">空白シート</option>
     <option value="cost">工数計算（レベル別単価）</option>
-    <option value="pl">収支計算（月次PL）</option>
+    <option value="pl">店の収支（月次PL）</option>
+    <option value="subsc">サブスクの収支</option>
+    <option value="kakei">家計簿</option>
   </select>
   <button class="hbtn" id="fgoal" title="目標の値から、客数や単価などをいくつにすればよいかを求める">逆算</button>
   <button class="hbtn" id="fchart" title="選んだ範囲をグラフにする。スライドや画像に書き出せる">グラフ</button>
+  <button class="hbtn" id="fkakei" title="カードや銀行のCSVを、費目を付けて明細に足す" hidden>明細を取り込む</button>
   <button class="hbtn" id="bopen">開く</button>
   <button class="hbtn" id="bcsv">CSV</button>
   <button class="hbtn" id="bxls" aria-haspopup="dialog" aria-controls="excelExport">Excel…</button>
@@ -243,6 +247,7 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
   <button class="fbtn" id="fcond" title="条件付き書式（値で塗り色・文字色・太字・データバーを付ける規則）">条件付き</button>
   <button class="fbtn" id="fpivot" title="選んだ範囲（先頭行が見出し）からピボット集計表を作る／更新する">ピボット</button>
   <span class="sep"></span>
+  <button class="fbtn" id="ffrz" title="選んだセルより上の行と左の列を、動かしても見えるように固定する（もう一度で外す）">固定</button>
   <button class="fbtn" id="frowa" title="行を下に追加">＋行</button>
   <button class="fbtn" id="fcola" title="列を右に追加">＋列</button>
 </div>
@@ -281,6 +286,6 @@ header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap
 <script src="../kits-public.js"></script>
 <!-- .xlsx 読み込み用（SheetJS 0.20.3・同梱・CDNなし・file://で動く） -->
 <script src="xlsx.full.min.js"></script>
-<script src="calc.js?v=20270102-2"></script>
+<script src="calc.js?v=20270102-3"></script>
 </body>
 </html>

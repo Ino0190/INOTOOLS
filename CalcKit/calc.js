@@ -208,10 +208,10 @@ function wildRe(p){ // Excelのワイルドカード: * 任意の文字列・? �
     if(wildCache.size>200) wildCache.clear(); wildCache.set(p,re); }
   return re;
 }
+const critCache=new Map();   // 条件の読み取りは1回だけ（家計簿のように同じ条件で何千行も見る表のため）
+function readCrit(s){ let c=critCache.get(s); if(!c){ const m=/^(<>|<=|>=|<|>|=)(.*)$/.exec(s), rhs=m?m[2]:s; c={op:m?m[1]:'=',rhs,rn:critNum(rhs)}; if(critCache.size>2000) critCache.clear(); critCache.set(s,c); } return c; }
 function matchCrit(v,crit){ // SUMIF/COUNTIF条件: ">=5" "<>x" "5" "文字列" "東*"
-  const s=String(crit); const m=/^(<>|<=|>=|<|>|=)(.*)$/.exec(s);
-  const op=m?m[1]:'='; const rhs=m?m[2]:s;
-  const rn=critNum(rhs); const vn=(typeof v==='number')?v:critNum(v);
+  const {op,rhs,rn}=readCrit(String(crit)), vn=(typeof v==='number')?v: isNaN(rn)||v===''? NaN : critNum(v);
   if(!isNaN(rn)&&!isNaN(vn)){
     if(op==='=')return vn===rn; if(op==='<>')return vn!==rn;
     if(op==='<')return vn<rn; if(op==='>')return vn>rn;
@@ -331,6 +331,8 @@ Object.assign(FUNCS,{
     return textFmt(v,a[1]); },
 });
 // 範囲をそのまま受ける・引数を遅延評価する関数
+let rvFor=null, rvMap=null;             // 範囲の値の控え。vals を作り直すたびに捨てる
+function rangeVals(p){ if(rvFor!==vals){ rvFor=vals; rvMap=new Map(); } const r=p.rng, k=p.si+'!'+r[0]+':'+r[r.length-1]; let v=rvMap.get(k); if(!v){ v=r.map(a=>cellValue(a,p.si)); rvMap.set(k,v); } return v; }
 function rangeArg(nd,si){ const v=evalNode(nd,si); if(!v||!v.rng) return {e:'#VALUE!'}; return v; }
 function rangeGrid(nd){ // 範囲ノード → 行数・列数・左上（INDEX 用）
   if(!nd||nd.n!=='range') return null;
@@ -338,7 +340,7 @@ function rangeGrid(nd){ // 範囲ノード → 行数・列数・左上（INDEX 
   return {r1:Math.min(A.r,B.r),c1:Math.min(A.c,B.c),rows:Math.abs(A.r-B.r)+1,cols:Math.abs(A.c-B.c)+1};
 }
 function critsMatch(pairs,i){ // [{rng,si,crit}] の全部に i 番目が合うか
-  for(const p of pairs){ const v=cellValue(p.rng[i],p.si); if(isErr(v)) return v; if(!matchCrit(v,p.crit)) return false; }
+  for(const p of pairs){ const v=(p.vs||(p.vs=rangeVals(p)))[i]; if(isErr(v)) return v; if(!matchCrit(v,p.crit)) return false; }
   return true;
 }
 function readCritPairs(nd,si,from){ // (範囲, 条件)* を読む
@@ -541,7 +543,7 @@ function evalNode(nd,si){
     case 'str': return nd.v;
     case 'blank': return '';
     case 'ref': { const k=resolveSheet(nd,si); return k<0? {e:'#REF!'} : cellValue(nd.v,k); }
-    case 'range': { const k=resolveSheet(nd,si); return k<0? {e:'#REF!'} : {rng:rangeAddrs(nd.a,nd.b),si:k}; }
+    case 'range': { const k=resolveSheet(nd,si); return k<0? {e:'#REF!'} : {rng:nd.rs||(nd.rs=rangeAddrs(nd.a,nd.b)),si:k}; }
     case 'neg': { const v=toNum(evalScalar(nd.a,si)); return isErr(v)?v:-v; }
     case 'pct': { const v=toNum(evalScalar(nd.a,si)); return isErr(v)?v:v/100; }
     case 'bin': return evalBin(nd,si);
@@ -652,6 +654,8 @@ function fmtNum(n,fmt){
   if(fmt==='yen') return (n<0?'-¥':'¥')+Math.abs(n).toLocaleString('ja-JP',{maximumFractionDigits:0});
   if(fmt==='pct') return (n*100).toLocaleString('ja-JP',{maximumFractionDigits:1})+'%';
   if(fmt==='dec2') return n.toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(fmt==='raw') return String(n);
+  if(fmt==='int') return n.toLocaleString('ja-JP',{maximumFractionDigits:0});
   if(fmt==='num') return n.toLocaleString('ja-JP',{maximumFractionDigits:2});
   if(fmt==='date') return serialToYMD(n);
   return sep(n);
@@ -687,14 +691,14 @@ function buildGrid(){
   let b='';
   for(let r=0;r<sheet().rows;r++){
     const rh=(sheet().rowH&&sheet().rowH[r])? ` style="height:${sheet().rowH[r]}px"` : '';
-    b+=`<tr${rh}><th class="rh" data-r="${r}" style="position:relative">${r+1}<span class="rowgrip" data-r="${r}"></span></th>`;
+    b+=`<tr${rh}><th class="rh" data-r="${r}">${r+1}<span class="rowgrip" data-r="${r}"></span></th>`;
     for(let c=0;c<sheet().cols;c++) b+=`<td id="c-${r}-${c}"></td>`;
     b+='</tr>';
   }
   t.tBodies[0].innerHTML=b;
   refreshCells();
   if(sheet().filter) applyFilterView(); else { fltHidden=0; markFilterCols(); }
-  paintSel(); renderTabs();
+  applyFreeze(); paintSel(); renderTabs();
 }
 function refreshCells(){
   prepBars();                                  // 条件付き書式データバーの範囲内 最小/最大を先に求める
@@ -726,6 +730,7 @@ function refreshCells(){
     applyCellStyle(td,st);
     if(num) changed.push(num);
   } }
+  if(sheet().freeze&&sheet().freeze.r) applyFreeze();
   applyNumClip(null,changed);                  // C2: 列幅に入らない数は ### にして全体値を title へ（2026-11-15）
   paintSel();
 }
@@ -893,7 +898,7 @@ function updateStatus(){
 function snapshot(){ return JSON.stringify({name:doc.name,sheets:doc.sheets,active:doc.active}); }
 function pushUndo(){ if(READONLY)return false; undoStack.push(snapshot()); if(undoStack.length>80)undoStack.shift(); redoStack=[]; }
 function gridShape(){ const s=sheet(); // 表の骨組み。ここが同じなら、取り消しでも骨組みは作り直さない
-  return JSON.stringify([doc.active,s.rows,s.cols,s.colW,s.rowH,s.filter||0,doc.sheets.map(x=>x.name)]); }
+  return JSON.stringify([doc.active,s.rows,s.cols,s.colW,s.rowH,s.filter||0,s.freeze||0,doc.sheets.map(x=>x.name)]); }
 function restore(s){ if(READONLY)return false; const was=gridShape(); doc=JSON.parse(s); astCache.clear(); recalc();
   if(gridShape()===was) refreshCells(); else buildGrid(); markDirty(); }
 function undo(){ if(READONLY||!undoStack.length)return false; redoStack.push(snapshot()); restore(undoStack.pop()); }
@@ -952,9 +957,10 @@ function moveCur(dr,dc,extend){
 function scrollToCur(){
   const td=$('c-'+cur.r+'-'+cur.c); if(!td)return;
   const w=$('grid-wrap'), tr=td.getBoundingClientRect(), wr=w.getBoundingClientRect();
-  if(tr.left<wr.left+52) w.scrollLeft-=wr.left+52-tr.left;
+  const f=sheet().freeze||{r:0,c:0};
+  if(cur.c>=f.c&&tr.left<wr.left+52+frozen.w) w.scrollLeft-=wr.left+52+frozen.w-tr.left;
   if(tr.right>wr.right) w.scrollLeft+=tr.right-wr.right+4;
-  if(tr.top<wr.top+32) w.scrollTop-=wr.top+32-tr.top;
+  if(cur.r>=f.r&&tr.top<wr.top+32+frozen.h) w.scrollTop-=wr.top+32+frozen.h-tr.top;
   if(tr.bottom>wr.bottom) w.scrollTop+=tr.bottom-wr.bottom+4;
 }
 
@@ -1193,14 +1199,14 @@ async function openDocument(){
       });
       const handle=handles[0],file=await handle.getFile();
       if(/\.(xlsx|xlsm|xlsb)$/i.test(file.name)){ importXlsxArrayBuffer(file.name,await file.arrayBuffer()); return; }
-      loadOpenedText(file.name,await file.text(),handle); return;
+      loadOpenedText(file.name,decodeText(await file.arrayBuffer()),handle); return;
     }catch(e){ if(e&&e.name==='AbortError')return; alert('ファイルを開けません: '+(e.message||e)); return; }
   }
   const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,.csv,.tsv,.txt,.xlsx,.xlsm';
   inp.onchange=()=>{ const file=inp.files[0]; if(!file)return;
     if(/\.(xlsx|xlsm|xlsb)$/i.test(file.name)){
       const rd=new FileReader(); rd.onload=()=>importXlsxArrayBuffer(file.name,rd.result); rd.readAsArrayBuffer(file); return; }
-    const rd=new FileReader(); rd.onload=()=>loadOpenedText(file.name,String(rd.result),null); rd.readAsText(file); };
+    const rd=new FileReader(); rd.onload=()=>loadOpenedText(file.name,decodeText(rd.result),null); rd.readAsArrayBuffer(file); };
   inp.click();
 }
 function usedRange(){
@@ -1284,7 +1290,7 @@ function xlsSheetName(name){
 }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/"/g,'&quot;').replace(/\r/g,'').replace(/\n/g,'&#10;'); }
-const XLSX_FORMATS={...XLS_NUMFMT, date:'yyyy-mm-dd', pct:'0.0%', yen:'"¥"#,##0;-"¥"#,##0'};
+const XLSX_FORMATS={...XLS_NUMFMT, int:'#,##0', date:'yyyy-mm-dd', pct:'0.0%', yen:'"¥"#,##0;-"¥"#,##0'};
 const XLSX_ERRORS={'#DIV/0!':0x07,'#VALUE!':0x0f,'#REF!':0x17,'#NAME?':0x1d,'#NUM!':0x24,'#N/A':0x2a};
 
 function xlsxSheetNames(){
@@ -1434,9 +1440,8 @@ function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 function importCSVText(text,name){
   pushUndo();
   doc=newDoc(name||'読み込みシート');
-  const lines=text.replace(/\r/g,'').split('\n');
-  const rows=lines.map(parseCSVLine);
-  sheet().rows=Math.max(50,rows.length+10); sheet().cols=Math.max(26,(rows[0]||[]).length+4);
+  const rows=parseCSV(text,true);
+  sheet().rows=Math.max(50,rows.length+10); sheet().cols=Math.max(26,Math.max(0,...rows.slice(0,200).map(r=>r.length))+4);
   for(let r=0;r<rows.length;r++) for(let c=0;c<rows[r].length;c++)
     if(rows[r][c]!=='') setRaw(addrOf(r,c),rows[r][c]);
   astCache.clear(); recalc(); buildGrid(); setName(doc.name); markDirty();
@@ -1593,6 +1598,7 @@ function dupSheet(i){
 }
 function renderTabs(){
   const el=$('tabs'); if(!el) return;
+  const kk=$('fkakei'); if(kk) kk.hidden=!kakeiLog();
   el.innerHTML='';
   doc.sheets.forEach((s,i)=>{
     const b=document.createElement('button');
@@ -1626,6 +1632,8 @@ function loadTemplate(id){
   pushUndo();
   if(id==='blank'){ doc=newDoc('新しいシート'); }
   else if(id==='cost') doc=tmplCost();
+  else if(id==='subsc') doc=tmplSubsc();
+  else if(id==='kakei') doc=tmplKakei();
   else doc=tmplPL();
   astCache.clear(); recalc(); buildGrid(); setName(doc.name);
   cur={r:0,c:0}; selA=null; paintSel(); markDirty();
@@ -1659,6 +1667,139 @@ function tmplCost(){ // 工数計算: レベルはプルダウン→単価は単
   tset(d,'A11','人月換算（4.33週/月）'); tset(d,'B11','=B10/4.33',{fmt:'dec2'});
   return wrapDoc('工数計算',[d]);
 }
+function tmplSubsc(){ // サブスクの収支（数字はすべて架空）。前提はB列の上だけ。表の式に数字を埋め込まない＝逆算で全部動かせる
+  const N=24, d=newSheet('サブスク収支',46,N+2); d.colW={0:250}; for(let c=1;c<=N+1;c++) d.colW[c]=112; d.freeze={r:0,c:1};
+  const last=colName(N), span=r=>`B${r}:${last}${r}`;
+  tset(d,'A1','サブスクの収支計画（見本・架空）',{bold:1});
+  tset(d,'A3','前提（ここを変える）',{bold:1,fill:'section'}); tset(d,'F3','わかること',{bold:1,fill:'section'}); for(const c of 'BCDEGHI') d.cells[c+'3']={fill:'section'};
+  [['月額料金',980,'yen','税抜き'],['最初の会員数',30,null,'始めた時点の人数'],['毎月の新規（1か月目）',60,null,'人'],['新規の伸び（毎月）','3%','pct','0%なら毎月同じ'],['解約率（毎月）','5%','pct','月初の会員のうち辞める割合'],
+   ['決済の手数料','3.6%','pct','売上に対して'],['1人あたりの費用（月）',80,'yen','サーバー・サポートなど'],['固定費（月）',180000,'yen','人件費・家賃・ツール'],['広告費（月）',100000,'yen','新規を集める費用'],['始める前の費用',1200000,'yen','開発・準備。1か月目に計上']]
+   .forEach((x,i)=>{ tset(d,'A'+(4+i),x[0]); tset(d,'B'+(4+i),x[1],x[2]?{fmt:x[2]}:{}); tset(d,'C'+(4+i),x[3]); });
+  [['1人あたりの粗利（月）','=B4*(1-B9)-B10','yen'],['平均で続く月数','=IF(B8=0,0,1/B8)','dec2'],['1人が辞めるまでの粗利（LTV）','=IF(B8=0,0,I4/B8)','yen'],['1人を集める広告費（CAC）','=IF(B6=0,0,B12/B6)','yen'],
+   ['LTV ÷ CAC（3以上が一つの目安）','=IF(I7=0,0,I6/I7)','dec2'],['広告費を取り戻す月数','=IF(I4<=0,"取り戻せない",I7/I4)','dec2'],['黒字に必要な会員数','=IF(I4<=0,"黒字にならない",ROUNDUP((B11+B12)/I4,0))','num'],
+   ['はじめて黒字になる月',`=IFERROR(INDEX(${span(16)},MATCH(1,${span(32)},0)),"${N}か月では届かない")`,null],['始める前の費用を取り戻す月',`=IFERROR(INDEX(${span(16)},MATCH(1,${span(33)},0)),"${N}か月では届かない")`,null],[`${N}か月の利益の合計`,`=${last}30`,'yen']]
+   .forEach((x,i)=>{ tset(d,'F'+(4+i),x[0]); tset(d,'I'+(4+i),x[1],{...(x[2]?{fmt:x[2]}:{}),bold:1,align:'r'}); });
+  ['月ごとの動き','月初の会員数','新規','解約','月末の会員数','売上',null,'決済の手数料','会員ごとの費用','固定費','広告費','始める前の費用','費用の合計','利益','利益の累計',null,'単月が黒字（1=はい）','累計が黒字（1=はい）'].forEach((t,i)=>{ if(t) tset(d,'A'+(16+i),t,i===0||[4,5,12,13,14].includes(i)?{bold:1}:{}); });
+  d.cells.A16.fill='header';
+  for(let i=1;i<=N;i++){ const L=colName(i), P=colName(i-1), y={fmt:'yen'}, n={fmt:'num'}, b={bold:1};
+    tset(d,L+16,i+'か月目',{bold:1,fill:'header',align:'r'});
+    tset(d,L+17,i===1?'=$B$5':`=${P}20`,n); tset(d,L+18,i===1?'=$B$6':`=$B$6*(1+$B$7)^${i-1}`,n); tset(d,L+19,`=${L}17*$B$8`,n); tset(d,L+20,`=${L}17+${L}18-${L}19`,{...n,...b});
+    tset(d,L+21,`=(${L}17+${L}20)/2*$B$4`,{...y,...b}); tset(d,L+23,`=${L}21*$B$9`,y); tset(d,L+24,`=(${L}17+${L}20)/2*$B$10`,y); tset(d,L+25,'=$B$11',y); tset(d,L+26,'=$B$12',y); if(i===1) tset(d,L+27,'=$B$13',y);
+    tset(d,L+28,`=SUM(${L}23:${L}27)`,{...y,...b}); tset(d,L+29,`=${L}21-${L}28`,{...y,...b}); tset(d,L+30,i===1?`=${L}29`:`=${P}30+${L}29`,{...y,...b});
+    tset(d,L+32,`=IF(${L}29>=0,1,0)`); tset(d,L+33,`=IF(${L}30>=0,1,0)`); }
+  for(const r of [17,18,19,20]) for(let i=1;i<=N;i++) d.cells[colName(i)+r].fmt='int';
+  d.condfmt=[{kind:'cell',range:{r1:28,c1:1,r2:29,c2:N},op:'<=',v1:-0.5,color:'#b91c1c'}];
+  tset(d,'A35','売上は、月初と月末の会員数の平均に月額料金を掛けています。税金と、売上が入金されるまでの時間差は入れていません。');
+  return wrapDoc('サブスク収支（見本・架空）',[d]);
+}
+// ==== 家計簿: 今月 / 年間 / 明細 / 分類ルール ====
+const KAKEI_IN=['給与','その他の収入'], KAKEI_OUT=['食費','外食','日用品','住まい','水道光熱','通信・サブスク','交通・車','医療','教育','趣味・娯楽','衣服・美容','特別費'], KAKEI_SKIP='集計しない', KAKEI_CATS=[...KAKEI_OUT,...KAKEI_IN,KAKEI_SKIP,'未分類'], KAKEI_LAST=3000;
+function kakeiLog(){ const i=sheetIdx('明細'), j=sheetIdx('分類ルール'); return i>=0&&j>=0? {i,j} : null; }
+function kakeiRow(s,r,x){ tset(s,'A'+r,x[0]); tset(s,'B'+r,x[1]); tset(s,'C'+r,x[2],{opts:KAKEI_CATS}); tset(s,'D'+r,x[3],{fmt:'yen'}); }
+function tmplKakei(){
+  const m=newSheet('今月',30,9), y=newSheet('年間',30,16), s=newSheet('明細',80,6), k=newSheet('分類ルール',60,4), L=KAKEI_LAST;
+  const sum=(cat,a,b)=>`SUMIFS(明細!$D$2:$D$${L},`+(cat?`明細!$C$2:$C$${L},${cat},`:'')+`明細!$A$2:$A$${L},">="&${a},明細!$A$2:$A$${L},"<"&${b})`;
+  const M0='DATE($B$2,$B$3,1)', M1='EDATE(DATE($B$2,$B$3,1),1)', P0='EDATE(DATE($B$2,$B$3,1),-1)', nOut=KAKEI_OUT.length, r0=13, rU=r0+nOut, rT=rU+1;   // 費目13〜、未分類、合計
+  m.colW={0:250,1:120,2:120,3:120,4:90,5:120,6:130};
+  tset(m,'A1','家計簿（見本・架空）',{bold:1});
+  tset(m,'A2','見る年'); tset(m,'B2',2027,{fmt:'raw'}); tset(m,'A3','見る月'); tset(m,'B3',3,{opts:['1','2','3','4','5','6','7','8','9','10','11','12']}); tset(m,'A4','収入の見込み（月）'); tset(m,'B4',320000,{fmt:'yen'});
+  tset(m,'A6','今月の収入'); tset(m,'B6','='+KAKEI_IN.map(c=>sum(`"${c}"`,M0,M1)).join('+'),{fmt:'yen',bold:1});
+  tset(m,'A7','今月の支出'); tset(m,'B7',`=C${rT}`,{fmt:'yen',bold:1}); tset(m,'A8','今月の残り'); tset(m,'B8','=B6-B7',{fmt:'yen',bold:1});
+  tset(m,'A9','予算の残り'); tset(m,'B9',`=D${rT}`,{fmt:'yen',bold:1});
+  tset(m,'A10','予算どおりなら1年で貯まる額'); tset(m,'B10',`=(B4-B${rT})*12`,{fmt:'yen',bold:1});
+  ['費目','予算（月）','使った額','残り','割合','先月','先月との差'].forEach((t,i)=>tset(m,addrOf(11,i),t,{bold:1,fill:'header',...(i?{align:'r'}:{})}));
+  const bud=[50000,18000,10000,90000,20000,14000,12000,5000,8000,15000,10000,10000];
+  for(let i=0;i<=nOut;i++){ const r=r0+i, un=i===nOut; tset(m,'A'+r,un?'未分類':KAKEI_OUT[i]); if(!un) tset(m,'B'+r,bud[i],{fmt:'yen'});
+    const rest=(a,b,c)=>`=${sum('',a,b)}-${[...KAKEI_IN,KAKEI_SKIP].map(x=>sum(`"${x}"`,a,b)).join('-')}-SUM(${c}${r0}:${c}${rU-1})`;   // 費目が空や書き間違いの行も、ここに必ず出る
+    tset(m,'C'+r,un?rest(M0,M1,'C'):'='+sum('$A'+r,M0,M1),{fmt:'yen'}); tset(m,'F'+r,un?rest(P0,M0,'F'):'='+sum('$A'+r,P0,M0),{fmt:'yen'});
+    if(!un){ tset(m,'D'+r,`=B${r}-C${r}`,{fmt:'yen'}); tset(m,'E'+r,`=IF(B${r}=0,0,C${r}/B${r})`,{fmt:'pct'}); } tset(m,'G'+r,`=C${r}-F${r}`,{fmt:'yen'}); }
+  tset(m,'A'+rT,'支出の合計',{bold:1}); for(const c of 'BCF') tset(m,c+rT,`=SUM(${c}${r0}:${c}${rU})`,{fmt:'yen',bold:1}); tset(m,'D'+rT,`=B${rT}-C${rT}`,{fmt:'yen',bold:1}); tset(m,'E'+rT,`=IF(B${rT}=0,0,C${rT}/B${rT})`,{fmt:'pct',bold:1}); tset(m,'G'+rT,`=C${rT}-F${rT}`,{fmt:'yen',bold:1});
+  m.condfmt=[{kind:'cell',range:{r1:r0-1,c1:4,r2:rT-1,c2:4},op:'>=',v1:0.8,bg:'#fdf0c4'},{kind:'cell',range:{r1:r0-1,c1:4,r2:rT-1,c2:4},op:'>=',v1:1.0001,bg:'#fbd5d5',color:'#9b1c1c',bold:1}];
+  // 年間
+  y.colW={0:150}; for(let c=1;c<=14;c++) y.colW[c]=104; y.freeze={r:0,c:1};
+  tset(y,'A1','=今月!B2&"年の家計"',{bold:1}); ['費目',...Array.from({length:12},(_,i)=>(i+1)+'月'),'合計','月平均'].forEach((t,i)=>tset(y,addrOf(2,i),t,{bold:1,fill:'header',...(i?{align:'r'}:{})}));
+  const yr=(r,name,f,o)=>{ tset(y,'A'+r,name,o); for(let i=1;i<=12;i++) tset(y,colName(i)+r,f(colName(i),i),{fmt:'yen',...o}); tset(y,'N'+r,`=SUM(B${r}:M${r})`,{fmt:'yen',...o}); tset(y,'O'+r,`=IF(COUNTIF($B$22:$M$22,">0")=0,0,N${r}/COUNTIF($B$22:$M$22,">0"))`,{fmt:'yen',...o}); };
+  const D=i=>[`DATE(今月!$B$2,${i},1)`,`DATE(今月!$B$2,${i+1},1)`], b={bold:1};
+  KAKEI_IN.forEach((c,j)=>yr(4+j,c,(l,i)=>'='+sum('$A'+(4+j),...D(i)))); yr(6,'収入の合計',l=>`=SUM(${l}4:${l}5)`,b);
+  KAKEI_OUT.forEach((c,j)=>yr(8+j,c,(l,i)=>'='+sum('$A'+(8+j),...D(i)))); yr(20,'未分類',(l,i)=>`=${sum('',...D(i))}-${sum('"'+KAKEI_SKIP+'"',...D(i))}-${l}6-SUM(${l}8:${l}19)`); yr(22,'支出の合計',l=>`=SUM(${l}8:${l}20)`,b); yr(23,'収支',l=>`=${l}6-${l}22`,b);
+  tset(y,'A24','貯蓄率'); for(let i=1;i<=13;i++) tset(y,colName(i)+24,`=IF(${colName(i)}6=0,0,${colName(i)}23/${colName(i)}6)`,{fmt:'pct'});
+  tset(y,'A25','収支の累計'); for(let i=1;i<=12;i++) tset(y,colName(i)+25,i===1?'=B23':`=${colName(i-1)}25+${colName(i)}23`,{fmt:'yen'});
+  y.condfmt=[{kind:'cell',range:{r1:22,c1:1,r2:24,c2:14},op:'<=',v1:-0.0001,color:'#b91c1c'}];
+  // 明細（見本）と分類ルール
+  s.colW={0:120,1:280,2:150,3:120,4:220}; s.freeze={r:1,c:0}; s.sample=1;
+  ['日付','内容','費目','金額','メモ'].forEach((t,i)=>tset(s,addrOf(0,i),t,{bold:1,fill:'header'}));
+  const base=[[1,'家賃','住まい',88000],[2,'駅前スーパー','食費',6480],[4,'ドラッグストア','日用品',3120],[6,'カフェ','外食',1240],[8,'ガソリン','交通・車',5900],[9,'駅前スーパー','食費',8210],[11,'動画配信サービス','通信・サブスク',1490],[12,'携帯電話','通信・サブスク',6800],[14,'居酒屋','外食',4800],[15,'電気・ガス','水道光熱',14300],[16,'駅前スーパー','食費',7350],[18,'書店','趣味・娯楽',3960],[20,'クリニック','医療',2400],[23,'駅前スーパー','食費',9120],[25,'給与','給与',320000],[26,'オンライン講座','教育',7800],[27,'レストラン','外食',7600],[28,'コンビニ','食費',2150]];
+  let r=2; for(const mo of [1,2,3]) base.forEach((x,i)=>{ const v=['給与','住まい','通信・サブスク','教育'].includes(x[2])? x[3] : Math.round(x[3]*(1+((mo*7+i*5)%9-4)*0.04)/10)*10; kakeiRow(s,r++,[`2027-0${mo}-${String(x[0]).padStart(2,'0')}`,x[1],x[2],v]); });
+  kakeiRow(s,r++,['2027-03-21','家電量販店','特別費',24800]); kakeiRow(s,r++,['2027-03-22','○△商会','未分類',1980]);
+  for(;r<=80;r++) s.cells['C'+r]={opts:KAKEI_CATS};
+  k.colW={0:240,1:160,2:360}; k.freeze={r:1,c:0}; ['内容に含まれる言葉','費目'].forEach((t,i)=>tset(k,addrOf(0,i),t,{bold:1,fill:'header'})); tset(k,'C1','上にある言葉が優先。自由に足せます',{}); tset(k,'C2','カードの引き落としは、カードの明細と二重になるので数えない'); tset(k,'C3','自分の口座どうしの移動'); 
+  [['カード',KAKEI_SKIP],['振替',KAKEI_SKIP],['給与','給与'],['給料','給与'],['家賃','住まい'],['スーパー','食費'],['コンビニ','食費'],['ドラッグ','日用品'],['薬局','医療'],['クリニック','医療'],['病院','医療'],['歯科','医療'],['カフェ','外食'],['珈琲','外食'],['レストラン','外食'],['居酒屋','外食'],['電気','水道光熱'],['電力','水道光熱'],['ガソリン','交通・車'],['ガス','水道光熱'],['水道','水道光熱'],['携帯','通信・サブスク'],['通信','通信・サブスク'],['配信','通信・サブスク'],['鉄道','交通・車'],['駐車','交通・車'],['高速道路','交通・車'],['講座','教育'],['書店','趣味・娯楽'],['美容','衣服・美容'],['クリーニング','衣服・美容']]
+    .forEach((x,i)=>{ tset(k,'A'+(i+2),x[0]); tset(k,'B'+(i+2),x[1],{opts:KAKEI_CATS}); }); for(let i=33;i<=60;i++) k.cells['B'+i]={opts:KAKEI_CATS};
+  return wrapDoc('家計簿（見本・架空）',[m,y,s,k]);
+}
+function kakeiRules(){ const q=kakeiLog(), o=[]; if(!q) return o; const c=doc.sheets[q.j].cells; for(let r=2;r<=doc.sheets[q.j].rows;r++){ const a=(c['A'+r]||{}).v, b=(c['B'+r]||{}).v; if(a&&b) o.push([foldText(a),b]); } return o; }
+function foldText(t){ return String(t).normalize('NFKC').toLowerCase().replace(/\s+/g,'').replace(/[-‐−–—ｰ]/g,'ー'); }
+function kakeiCat(text,rules){ const t=foldText(text), hit=rules.find(x=>t.includes(x[0])); return hit? hit[1] : '未分類'; }
+function decodeText(buf){ // 銀行やカード会社のCSVは Shift_JIS が多い。UTF-8 として読めなければそちらで読む
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf); }catch(_){ return new TextDecoder('shift_jis').decode(buf); } }
+function parseCSV(text,keep){ // 引用符の中の改行とタブ区切りにも対応
+  const head=text.split(/\r?\n/).slice(0,5).join('\n'), sep=(head.match(/\t/g)||[]).length>(head.match(/,/g)||[]).length? '\t' : ',', out=[]; let row=[],v='',q=false;
+  const t=text.replace(/^\ufeff/,''); for(let i=0;i<t.length;i++){ const ch=t[i]; if(q){ if(ch==='"'){ if(t[i+1]==='"'){ v+='"'; i++; } else q=false; } else v+=ch; } else if(ch==='"'&&v==='') q=true; else if(ch===sep){ row.push(v); v=''; } else if(ch==='\n'){ row.push(v.replace(/\r$/,'')); out.push(row); row=[]; v=''; } else v+=ch; }
+  if(v!==''||row.length){ row.push(v.replace(/\r$/,'')); out.push(row); } return keep? out : out.map(r=>r.map(x=>x.trim())).filter(r=>r.some(x=>x!=='')); }
+function readDate(t){ const s=String(t||'').normalize('NFKC').trim(), p=x=>String(x).padStart(2,'0'); let m=/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?(?:\D.*)?$/.exec(s)||/^(\d{4})(\d{2})(\d{2})$/.exec(s);
+  if(!m){ const e=/^(?:R|令和)(\d{1,2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/i.exec(s); if(e) m=[0,2018+ +e[1],e[2],e[3]]; else if((m=/^(\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s))) m=[0,2000+ +m[1],m[2],m[3]]; }
+  if(!m) return ''; const d=m[1]+'-'+p(m[2])+'-'+p(m[3]); return parseDateRaw(d)!=null? d : ''; }
+function readMoney(t){ let s=String(t||'').normalize('NFKC').replace(/[,¥\\円\s]/g,''), neg=/^[-−▲△(]/.test(s); s=s.replace(/^[-−▲△+(]+|\)$/g,''); return /^\d+(\.\d+)?$/.test(s)? (neg?-1:1)*+s : null; }
+function guessColumns(rows){ // 日付・内容・出金・入金の列を、見出しと中身から当てる
+  const w=Math.max(...rows.map(r=>r.length)), share=(c,f)=>{ const v=rows.map(r=>r[c]).filter(x=>x); return v.length? v.filter(f).length/rows.length : 0; };
+  const hi=Math.max(0,rows.findIndex(r=>r.some(x=>readDate(x)))-1), headRow=rows[hi].some(x=>readDate(x))? [] : rows[hi], name=(re,ok)=>{ for(let c=0;c<w;c++) if(re.test(headRow[c]||'')&&ok(c)) return c; return -1; };
+  const isD=c=>share(c,x=>readDate(x))>0.4, isM=c=>share(c,x=>readMoney(x)!=null&&!readDate(x))>0.02, isT=c=>share(c,x=>readMoney(x)==null&&!readDate(x))>0.3, best=(f,skip)=>{ let b=-1,bv=0.3; for(let c=0;c<w;c++){ if(skip.includes(c)) continue; const v=share(c,f); if(v>bv+1e-9){ b=c; bv=v; } } return b; };
+  let date=name(/利用日|取引日|日付|年月日|date/i,isD); if(date<0) date=best(x=>readDate(x),[]);
+  let inc=name(/入金|預入|預り|受取/,isM), amt=name(/出金|支払金額|引出|お支払|利用金額|ご利用額|利用額|金額|amount/i,c=>isM(c)&&c!==inc&&c!==date); if(amt<0) amt=best(x=>readMoney(x)!=null&&!readDate(x),[date,inc]);
+  let text=name(/内容|摘要|利用店|利用先|加盟店|店名|商品|名称|description/i,isT); if(text<0) text=best(x=>readMoney(x)==null&&!readDate(x),[date,amt,inc]);
+  return {date,text,amt,inc,width:w,names:Array.from({length:w},(_,c)=>headRow[c]||colName(c)+'列')}; }
+function kakeiParse(rows,g){ const rules=kakeiRules(), out=[], bad=[]; rows.forEach(r=>{ const d=readDate(r[g.date]); if(!d){ bad.push(r); return; } const t=r[g.text]||'', a=g.amt>=0? readMoney(r[g.amt]) : null, n=g.inc>=0? readMoney(r[g.inc]) : null;
+    if(a){ out.push([d,t,kakeiCat(t,rules),a]); } else if(n){ const c=kakeiCat(t,rules); out.push([d,t,KAKEI_IN.includes(c)||c===KAKEI_SKIP?c:'その他の収入',n]); } else bad.push(r); }); return {out,bad}; }
+function kakeiAdd(items,opt){ // 明細へ足す。同じ日付・内容・金額がもうある分は飛ばす（同じ月のCSVを2回入れても増えない）
+  const q=kakeiLog(); if(!q||READONLY) return null; opt=opt||{}; const s=doc.sheets[q.i], cs=s.cells, key=x=>[x[0],foldText(x[1]),+x[3]].join('|'); pushUndo();
+  if(opt.clearSample){ for(const a in cs) if(parseAddr(a).r>0) delete cs[a]; delete s.sample; }
+  const have=new Map(); let end=1; for(const a in cs){ const p=parseAddr(a); if(p.r>0&&p.c<4&&cs[a].v!=null&&cs[a].v!=='') end=Math.max(end,p.r+1); }
+  for(let r=2;r<=end;r++){ const g=c=>(cs[c+r]||{}).v||'', d=readDate(g('A')); if(d){ const k=[d,foldText(g('B')),readMoney(g('D'))].join('|'); have.set(k,(have.get(k)||0)+1); } }
+  let added=0,dup=0,full=0; for(const x of items){ const k=key(x), n=have.get(k)||0; if(n){ have.set(k,n-1); dup++; continue; } if(end>=KAKEI_LAST){ full++; continue; } end++; kakeiRow(s,end,x); added++; }
+  s.rows=Math.max(80,end+30); for(let r=end+1;r<=s.rows;r++) cs['C'+r]={...(cs['C'+r]||{}),opts:KAKEI_CATS}; delete s.sample;
+  const m=sheetIdx('今月'), ds=items.map(x=>x[0]).sort(); if(added&&m>=0&&ds.length){ const [y,mo]=ds[ds.length-1].split('-'), c=doc.sheets[m].cells; if(c.B2) c.B2.v=String(+y); if(c.B3) c.B3.v=String(+mo); }
+  if(opt.clearSample) doc.name='家計簿'; if(opt.clearSample&&m>=0&&(doc.sheets[m].cells.A1||{}).v==='家計簿（見本・架空）') doc.sheets[m].cells.A1.v='家計簿';
+  astCache.clear(); recalc(); buildGrid(); setName(doc.name); markDirty(); return {added,dup,full}; }
+function kakeiReclass(){ // 未分類の行だけ、いまのルールで付け直す
+  const q=kakeiLog(); if(!q||READONLY) return 0; const rules=kakeiRules(), cs=doc.sheets[q.i].cells, hit=[]; for(const a in cs){ const p=parseAddr(a); if(p.c!==1||p.r<1||!cs[a].v) continue; const c=cs['C'+(p.r+1)]; if(c&&c.v&&c.v!=='未分類') continue; const k=kakeiCat(cs[a].v,rules); if(k!=='未分類') hit.push([p.r+1,k]); }
+  if(hit.length){ pushUndo(); hit.forEach(([r,k])=>{ cs['C'+r]={...(cs['C'+r]||{opts:KAKEI_CATS}),v:k}; }); commit(); } return hit.length; }
+function showKakeiModal(){
+  const q=kakeiLog(); if(!q||READONLY||REVIEW) return; if(editing) endEdit(true); const sample=!!doc.sheets[q.i].sample;
+  openModal(`<h3>明細を取り込む</h3><div class="note">カード会社や銀行のサイトで保存したCSVを選ぶと、「分類ルール」の言葉で費目を付けて「明細」に足します。読み込みはこのブラウザの中だけで行い、どこにも送りません。</div>
+    <label for="kk-file">CSVファイル（複数でも可）</label><input type="file" id="kk-file" accept=".csv,.tsv,.txt" multiple><div id="kk-body"></div>
+    <div class="modal-btns"><button class="m-cancel" id="m-cancel">閉じる</button><button id="kk-re">未分類を付け直す</button><button class="m-save" id="m-go" disabled>取り込む</button></div>`,true);
+  let files=[]; const body=$('kk-body');
+  const items=()=>files.flatMap(f=>kakeiParse(f.rows,f.g).out);
+  const draw=()=>{ body.innerHTML=files.map((f,i)=>{ const p=kakeiParse(f.rows,f.g), sel=(k,none)=>`<select data-f="${i}" data-k="${k}">${none?'<option value="-1">なし</option>':''}${f.g.names.map((n,c)=>`<option value="${c}"${f.g[k]===c?' selected':''}>${escHtml(n)}</option>`).join('')}</select>`;
+      return `<div style="margin-top:12px"><b>${escHtml(f.name)}</b><div class="gs-row">${[['date','日付'],['text','内容'],['amt','支払い'],['inc','入金']].map(x=>`<div><label>${x[1]}</label>${sel(x[0],x[0]==='inc')}</div>`).join('')}</div>
+      <div class="gs-out">${p.out.length}件を読めました${p.bad.length?'（見出しや合計など、明細ではない'+p.bad.length+'行は飛ばします）':''}。費目が付かないもの ${p.out.filter(x=>x[2]==='未分類').length}件<br>${p.out.slice(0,4).map(x=>`<span style="font-size:13px">${escHtml(x[0])}　${escHtml(x[1])}　${escHtml(x[2])}　${x[3].toLocaleString('ja-JP')}円</span>`).join('<br>')}</div></div>`; }).join('')
+      +(files.length&&sample?'<label class="chk"><input type="checkbox" id="kk-clr" checked>見本の明細を消してから入れる</label>':'');
+    $('m-go').disabled=!items().length; body.querySelectorAll('select').forEach(x=>x.onchange=()=>{ files[+x.dataset.f].g[x.dataset.k]=+x.value; draw(); }); };
+  $('kk-file').onchange=async e=>{ files=[]; for(const f of e.target.files){ const rows=parseCSV(decodeText(await f.arrayBuffer())); if(rows.length) files.push({name:f.name,rows,g:guessColumns(rows)}); } draw(); };
+  $('kk-re').onclick=()=>{ const n=kakeiReclass(); closeModal(); toast(n? n+'件の費目を付け直しました（⌘Zで戻せます）' : '付け直せる明細はありません。「分類ルール」に言葉を足してください'); };
+  $('m-go').onclick=()=>{ const r=kakeiAdd(items(),{clearSample:!!($('kk-clr')&&$('kk-clr').checked)}); closeModal(); if(r) toast(`${r.added}件を足しました`+(r.dup?`・重なっていた${r.dup}件は飛ばしました`:'')+(r.full?`・${KAKEI_LAST}行を超えた${r.full}件は入りません`:'')); };
+}
+
+// ==== 見出しの固定（左の列・上の行） ====
+function applyFreeze(){ const st=$('frz-css'), f=sheet().freeze; if(!st) return; if(!f||(!f.r&&!f.c)){ if(st.textContent) st.textContent=''; frozen={w:0,h:0}; return; }
+  let x=48,y=30,css=''; const trs=$('grid-t').tBodies[0].rows; let w=0; for(let c=0;c<f.c;c++) w+=colWidth(c); const cols=w<innerWidth*0.55? f.c : 0;   // 狭い画面では、固定した列だけで埋まるのを防ぐ
+  const bg=(q,z,p)=>`${q}{position:sticky;${p};z-index:${z}}${q}.spill{background:#fff}${q}.sel{background:#eef3f9}${q}.cur{background:#fff}`;
+  for(let c=0;c<cols;c++){ css+=bg(`#grid-t tbody td:nth-child(${c+2})`,5,`left:${x}px`); css+=`#grid-t thead th:nth-child(${c+2}){left:${x}px;z-index:8}`; x+=colWidth(c); }
+  for(let r=0;r<Math.min(f.r,trs.length);r++){ css+=bg(`#grid-t tbody tr:nth-child(${r+1}) td`,5,`top:${y}px`)+`#grid-t tbody tr:nth-child(${r+1}) th.rh{position:sticky!important;top:${y}px;z-index:7}`; for(let c=0;c<cols;c++) css+=`#grid-t tbody tr:nth-child(${r+1}) td:nth-child(${c+2}){z-index:6}`; y+=trs[r].offsetHeight; }
+  if(cols) css+=`#grid-t tbody td:nth-child(${cols+1}){border-right:2px solid #b8c7d6}`; if(f.r) css+=`#grid-t tbody tr:nth-child(${f.r}) td{border-bottom:2px solid #b8c7d6}`;
+  css+='#grid-t thead th{z-index:7}#grid-t thead th.corner{z-index:9}#grid-t tbody th.rh{z-index:6}#dd-btn{z-index:5!important}'; frozen={w:x-48,h:y-30}; if(st.textContent!==css) st.textContent=css; }
+let frozen={w:0,h:0};
+function toggleFreeze(){ if(READONLY) return; pushUndo(); const s=sheet(); if(s.freeze){ delete s.freeze; toast('固定を外しました'); } else { const c=cur.r===0&&cur.c===0? {r:0,c:1} : {r:cur.r,c:cur.c}; s.freeze=c; toast((c.r?'上の'+c.r+'行':'')+(c.r&&c.c?'と':'')+(c.c?'左の'+c.c+'列':'')+'を固定しました'); } applyFreeze(); markDirty(); }
 function tmplPL(){ // 収支計算（架空のカフェの月次PL・デモ既定）
   // 筋（2027-01-02。店も数字もすべて架空）:
   //  収入=飲食（来客数×営業日数×客単価）＋豆の販売＋焼き菓子（客の2割が400円の品を買う）
@@ -1666,7 +1807,7 @@ function tmplPL(){ // 収支計算（架空のカフェの月次PL・デモ既�
   //       アルバイト人件費（客数に合わせて増やす）＋水道光熱・通信＋材料費（売上の30%）＋
   //       突発の設備修理＋広告費
   //  → 初期費用は年度内に回収する
-  const d=newSheet('収支',30,16);
+  const d=newSheet('収支',42,16); d.freeze={r:0,c:1};
   d.colW={0:290}; for(let c=1;c<=12;c++)d.colW[c]=112; d.colW[13]=128;
   const mons=['4月','5月','6月','7月','8月','9月','10月','11月','12月','1月','2月','3月'];
   tset(d,'A1','藤沢駅前カフェ 月次収支計画（架空）',{bold:1});
@@ -1678,38 +1819,38 @@ function tmplPL(){ // 収支計算（架空のカフェの月次PL・デモ既�
   const repair=[0,0,0,30000,0,0,50000,0,0,0,40000,0];
   tset(d,'A4','来客数（人/日）');
   tset(d,'A5','営業日数（日）');
-  tset(d,'A6','飲食売上（客単価 ¥850）');
-  tset(d,'A7','焼き菓子売上（客の2割 × ¥400）');
+  tset(d,'A6','飲食売上');
+  tset(d,'A7','焼き菓子売上');
   tset(d,'A8','豆の販売数（袋）');
-  tset(d,'A9','豆の売上（¥1,400/袋）');
+  tset(d,'A9','豆の売上');
   tset(d,'A10','売上合計',{bold:1});
   tset(d,'A12','初期費用（保証金・内装・設備・備品）');
   tset(d,'A13','家賃');
   tset(d,'A14','人件費（アルバイト）');
   tset(d,'A15','水道光熱・通信・その他');
-  tset(d,'A16','材料費（売上の30%）');
+  tset(d,'A16','材料費');
   tset(d,'A17','設備の修理・追加');
   tset(d,'A18','広告費');
   tset(d,'A19','費用合計',{bold:1});
   tset(d,'A21','営業利益',{bold:1});
   tset(d,'A22','利益率');
-  tset(d,'A23','借入残高（期首・毎月¥50,000返済）');
-  tset(d,'A24','支払利息（年2.5%）');
+  tset(d,'A23','借入残高（期首）');
+  tset(d,'A24','支払利息');
   tset(d,'A25','経常利益（営業利益−支払利息）');
   tset(d,'A26','累計経常利益（初期費用の回収）');
   for(let i=0;i<12;i++){ const L=colName(1+i);
     tset(d,L+'4',guests[i]);
     tset(d,L+'5',26);
-    tset(d,L+'6',`=${L}4*${L}5*850`,{fmt:'yen'});
-    tset(d,L+'7',`=${L}4*${L}5*0.2*400`,{fmt:'yen'});
+    tset(d,L+'6',`=${L}4*${L}5*$B$30`,{fmt:'yen'});
+    tset(d,L+'7',`=${L}4*${L}5*$B$31*$B$32`,{fmt:'yen'});
     tset(d,L+'8',beans[i]);
-    tset(d,L+'9',`=${L}8*1400`,{fmt:'yen'});
+    tset(d,L+'9',`=${L}8*$B$33`,{fmt:'yen'});
     tset(d,L+'10',`=${L}6+${L}7+${L}9`,{fmt:'yen',bold:1});
     if(i===0) tset(d,L+'12',2400000,{fmt:'yen'});           // 初期費用は4月のみ
     tset(d,L+'13',220000,{fmt:'yen'});
     tset(d,L+'14',i<3?200000:(i<6?250000:300000),{fmt:'yen'});
     tset(d,L+'15',95000,{fmt:'yen'});
-    tset(d,L+'16',`=${L}10*0.3`,{fmt:'yen'});
+    tset(d,L+'16',`=${L}10*$B$34`,{fmt:'yen'});
     if(repair[i]>0) tset(d,L+'17',repair[i],{fmt:'yen'});   // 突発なので無い月は空欄
     tset(d,L+'18',i<3?60000:30000,{fmt:'yen'});
     tset(d,L+'19',`=SUM(${L}12:${L}18)`,{fmt:'yen',bold:1});
@@ -1717,16 +1858,18 @@ function tmplPL(){ // 収支計算（架空のカフェの月次PL・デモ既�
     tset(d,L+'22',`=IF(${L}10=0,0,${L}21/${L}10)`,{fmt:'pct'});
     // 借入: 期首残高→利息は残りに対してかかる→翌月期首=期首+利息−返済¥50,000
     const P=colName(i);   // 前月の列
-    tset(d,L+'23',i===0? 3000000 : `=${P}23+${P}24-50000`,{fmt:'yen'});
-    tset(d,L+'24',`=ROUND(${L}23*0.025/12,0)`,{fmt:'yen'});
+    tset(d,L+'23',i===0? 3000000 : `=${P}23+${P}24-$B$36`,{fmt:'yen'});
+    tset(d,L+'24',`=ROUND(${L}23*$B$35/12,0)`,{fmt:'yen'});
     tset(d,L+'25',`=${L}21-${L}24`,{fmt:'yen',bold:1});
     tset(d,L+'26',i===0? '=B25' : `=${P}26+${L}25`,{fmt:'yen'});
   }
   for(const r of [5,6,7,8,9,10,12,13,14,15,16,17,18,19,21,24,25])
     tset(d,'N'+r,`=SUM(B${r}:M${r})`,{fmt:(r===5||r===8)?'num':'yen',bold:[10,19,21,25].includes(r)?1:undefined});
   tset(d,'N22','=IF(N10=0,0,N21/N10)',{fmt:'pct'});
-  tset(d,'N23','=M23+M24-50000',{fmt:'yen'});   // 期末残高
+  tset(d,'N23','=M23+M24-$B$36',{fmt:'yen'});   // 期末残高
   tset(d,'N26','=M26',{fmt:'yen'});
+  tset(d,'A29','前提（ここを変えると、表の全部の月が変わる）',{bold:1});
+  [['飲食の客単価',850,'yen'],['焼き菓子を買う客の割合','20%','pct'],['焼き菓子の単価',400,'yen'],['豆の単価（1袋）',1400,'yen'],['材料費の割合（売上に対して）','30%','pct'],['借入の利率（年）','2.5%','pct'],['毎月の返済額',50000,'yen']].forEach((x,i)=>{ tset(d,'A'+(30+i),x[0]); tset(d,'B'+(30+i),x[1],{fmt:x[2]}); });
   return wrapDoc('藤沢駅前カフェ 収支計画（架空）',[d]);
 }
 
@@ -1962,13 +2105,16 @@ function groupInputs(list){ // 横（無ければ縦）に続く数字は1つの
     const free=(r,c)=>r>=0&&c>=0&&has.has(k(r,c))&&!used.has(k(r,c));
     const run=(dr,dc,r,c)=>{ r=r??p.r; c=c??p.c; const o=[], wide=(y,x)=>dr&&run(0,1,y,x).length>3;   // 縦に束ねる時、横に長い行の数字は混ぜない
       while(free(r-dr,c-dc)&&!wide(r-dr,c-dc)){ r-=dr; c-=dc; } for(;free(r,c)&&!wide(r,c);r+=dr,c+=dc) o.push(addrOf(r,c)); return o; };
-    let cells=run(0,1), down=run(1,0), vert=cells.length<2&&down.length>1; if(vert) cells=down;
+    const down0=run(1,0), q0=parseAddr(down0[0]||x.a), fm=a=>(doc.sheets[x.si].cells[a]||{}).fmt||'', top=q0.r>0? vals[x.si+'!'+addrOf(q0.r-1,q0.c)] : '';
+    const sameKind=typeof top==='string'&&top.trim()!==''&&!/^(値|数値|前提|設定)$/.test(top.trim())&&down0.every(a=>fm(a)===fm(down0[0]));   // 「前提」のように1行ずつ意味が違う並びは束ねない
+    let cells=run(0,1), down=sameKind? down0 : [], vert=cells.length<2&&down.length>1; if(vert) cells=down;
     if(!vert&&cells.length<13&&down.length>cells.length&&cells.length<4){ cells=down; vert=down.length>1; }   // 「単価・数量」と並ぶ縦の表
     cells.forEach(a=>used.add(x.si+'!'+a)); const q=parseAddr(cells[0]);
     const label=(vert? headNear(x.si,q.r,q.c) : labelNear(x.si,q.r,q.c))||cells[0], row=vert? -1 : q.r;
     const mate=row<0? null : out.find(o=>o.si===x.si&&o.row===row&&o.label===label);   // 空欄で途切れた同じ行は1つにする
     if(mate){ const all=mate.cells.concat(cells).sort((a,b)=>parseAddr(a).c-parseAddr(b).c); if(rangeAddrs(all[0],all[all.length-1]).every(a=>!/^=/.test(rawIn(x.si,a)))){ mate.cells=all; continue; } }
-    out.push({si:x.si,cells,label,row}); }
+    out.push({si:x.si,cells,label:vert&&cells.length>1? label+'をまとめて' : label,row});
+    if(vert&&cells.length>1&&cells.length<=20) cells.forEach(a=>{ const p2=parseAddr(a), t=labelNear(x.si,p2.r,p2.c); if(t&&t!==label) out.push({si:x.si,cells:[a],label:t,row:-1}); }); }   // 1つずつでも選べる
   return out;
 }
 function withValues(lever,xs,fn){ // 一時的に数字を差し替えて計算し、必ず元へ戻す
@@ -2531,7 +2677,7 @@ function wireEvents(){
       if(t&&t.count>0) performFill(fillDrag.base,t.dir,t.count,e.altKey);
       fillDrag=null; return; }
     if(rowGripDrag){ rowGripDrag=null; markDirty(); paintSel(); }
-    if(gripDrag){ gripDrag=null; markDirty(); } dragSel=false; });
+    if(gripDrag){ gripDrag=null; applyFreeze(); markDirty(); } dragSel=false; });
   wrap.addEventListener('dblclick',e=>{ const td=e.target.closest('td');
     if(td&&tdPos(td)){ startEdit(); } });
   wrap.addEventListener('contextmenu',e=>{
@@ -2626,6 +2772,8 @@ function wireEvents(){
   $('fcond').onclick=showCondModal;
   $('fpivot').onclick=showPivotModal;
   $('fgoal').onclick=()=>showGoalModal();
+  $('ffrz').onclick=toggleFreeze;
+  $('fkakei').onclick=showKakeiModal;
   $('fchart').onclick=showChartModal;
   $('frowa').onclick=()=>{ pushUndo(); sheet().rows+=10; buildGrid(); markDirty(); };
   $('fcola').onclick=()=>{ pushUndo(); sheet().cols+=4; buildGrid(); markDirty(); };
@@ -2649,7 +2797,7 @@ function wireEvents(){
       if(/\.(xlsx|xlsm|xlsb)$/i.test(f.name)){
         const rd=new FileReader(); rd.onload=()=>importXlsxArrayBuffer(f.name,rd.result); rd.readAsArrayBuffer(f);
       }else if(/\.(json|csv|tsv|txt)$/i.test(f.name)){
-        const rd=new FileReader(); rd.onload=()=>loadOpenedText(f.name,String(rd.result),null); rd.readAsText(f);
+        const rd=new FileReader(); rd.onload=()=>loadOpenedText(f.name,decodeText(rd.result),null); rd.readAsArrayBuffer(f);
       }
     });
   }
@@ -3092,6 +3240,9 @@ window.CalcKit={
   copySel(){ copySel(null); }, pasteText(t){ pasteAt(t); },
   buildCSV,buildSlideHtml,buildChartData,buildPieData,
   buildChartSpec,buildChartSlideHtml,
+  kakei:{parse(text){ const rows=parseCSV(text), g=guessColumns(rows); return {columns:g,...kakeiParse(rows,g)}; },add:kakeiAdd,reclass:kakeiReclass},
+  decodeText,
+  freeze(r,c){ if(READONLY) return false; if(r||c) sheet().freeze={r:r||0,c:c||0}; else delete sheet().freeze; applyFreeze(); markDirty(); return true; },
   inputsOf(target){ return goalInputs(target).map(publicLever); },
   goalSeek,
   get functions(){ return [...CK_FUNCS].sort(); },
