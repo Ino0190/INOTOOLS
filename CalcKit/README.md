@@ -33,7 +33,7 @@ Shift+クリックで別名保存。保存先選択に未対応のブラウザ�
   PowerPointでも数値を直せるグラフになる（描画は `SlideKit/slidekit-chart.js`）。表の中には残らないので、数字を変えたら作り直す
 - **式の入力**: `=su` まで打つと関数の候補が出る（Tabで決定）。式の途中で別のセルをクリックかドラッグすると番地が入る
 - **式**: `=B4*40*D4*C4*E4` のようなセル参照・四則・比較・`&`連結・`%`・`$A$1`絶対参照。
-  関数（120あまり）: SUM / AVERAGE / MIN / MAX / COUNT / COUNTA / PRODUCT / SUMPRODUCT /
+  関数（108）: SUM / AVERAGE / MIN / MAX / COUNT / COUNTA / PRODUCT / SUMPRODUCT /
   IF / IFS / IFERROR / AND / OR / NOT / SUMIF / COUNTIF / SUMIFS / COUNTIFS / AVERAGEIF /
   ROUND / ROUNDUP / ROUNDDOWN / CEILING / FLOOR / ABS / INT / MOD / POWER / SQRT / RANK /
   VLOOKUP / HLOOKUP / INDEX / MATCH /
