@@ -13,17 +13,17 @@
    - 🎯選択中パネル：文字色 / 背景色 / フォントサイズ / 太字 / 箇条書き(・①②③・ぶら下げ字下げ) / 整列
    - 🎨カラーパレット：バッジ/タイトル/サブ/本文/カード/赤 を全スライド一括置換
    - 📄ページ操作：ページ枠クリックで選択 → 複製 / 追加 / 並べ替え / 削除 / 背景色
-   - 📤Kiroへ渡す：移動・編集・色・箇条書き・ページ操作を「Kiro貼付用パッチ」として出力（旧「📋変更をコピー」）
-   - 📍場所をKiroへ：選択オブジェクトの位置ID＋outerHTMLをコピー（旧「📍参照」。"これを表にして"等の指示用）
+   - 📤AIへ渡す：移動・編集・色・箇条書き・ページ操作を「AI貼付用パッチ」として出力（旧「📋変更をコピー」）
+   - 📍場所をAIへ：選択オブジェクトの位置ID＋outerHTMLをコピー（旧「📍参照」。"これを表にして"等の指示用）
    - 🎯選択中パネル先頭：⧉複製(⌘D) / 📋コピー(⌘C) / 🗑削除 ＝選択物そのものへの操作。貼付(⌘V)はツールバーの📋貼付
    - 💾保存：編集UIを除いたクリーンHTMLをダウンロード（ページ番号は除去＝再オープン時に再採番）
 
-   localStorageに保存しない＝HTML本体が唯一の正本（Kiroの編集と衝突しない）。
+   localStorageに保存しない＝HTML本体が唯一の正本（AIの編集と衝突しない）。
    ============================================================ */
 /* スライド編集スニペット（案B＋）：閲覧が既定、✏️で編集ON。
    移動/リサイズ/矢印キー/複数選択(Shift)/グループ移動・同倍率リサイズ/⌘Z取消/画像・表の挿入(ボタン＋ドロップ)/Deleteで挿入物削除。
-   全てdata属性へ即書き戻し→「📋変更をコピー」でKiro貼付用パッチ(移動・編集・挿入)を出力。
-   localStorageに保存しない＝HTML本体が唯一の正本（Kiro編集と衝突しない）。 */
+   全てdata属性へ即書き戻し→「📋変更をコピー」でAI貼付用パッチ(移動・編集・挿入)を出力。
+   localStorageに保存しない＝HTML本体が唯一の正本（AI編集と衝突しない）。 */
 (function(){
   // ============================================================
   // v2 起動シーケンス (Requirements 4.1, 4.2):
@@ -525,10 +525,10 @@
   // scrollbar-gutter:stable=内部スクロールバーの幅を常に確保（編集ONで中身が長くなり
   // スクロールバーが出た時にボタン幅が縮んで見えるのを防ぐ・両モードで同幅になる）
   bar.style.cssText='position:fixed;top:10px;right:'+SK_PANEL_PAD+'px;display:flex;flex-direction:column;align-items:stretch;gap:4px;z-index:99999;font-family:sans-serif;width:'+SK_BAR_W+'px;max-height:94vh;overflow:auto;box-sizing:border-box;scrollbar-gutter:stable;scrollbar-width:thin';
-  bar.innerHTML='<button id="seEdit">✏️ 編集</button><div id="seUndoRow" style="display:flex;gap:4px"><button id="seUndo" title="直前の編集を取り消す (⌘Z)">↩︎ 戻す</button><button id="seRedo" title="戻しすぎた時に1つ先へ進める (⌘⇧Z)">↪︎ 進む</button></div><button id="seOpen">📂 開く</button><button id="seFmt">📐 フォーマット</button><button id="seDraft" title="ラフモード：手書きフォント＋ラフ印で「まだ叩き台」を見た目で伝える（表示のみ・データ不変）">✍️ ラフ</button><button id="seFont">🅰️ 書き出しFont</button><button id="seText">🅣 文字</button><button id="seShape">🔷 図形</button><button id="seImg">🖼 画像</button><button id="seTbl">▦ 表</button><button id="seDup" title="選択した図形を同じページに複製する（⌘D）。🎯選択中パネルにも同じボタンがある">⧉ 複製</button><button id="sePaste" title="「📋 コピー」した図形を、いま見ているページの同じ位置に貼る（⌘V）">📋 貼付（同じ位置）</button><button id="seRef" title="選択した図形の場所とHTMLを、Kiroに貼り付ける文章として書き出す（図形のコピーではない）">📍 場所をKiroへ</button><button id="seAi" aria-expanded="false">🧩 AI図解相談</button><button id="seCopy" title="このデッキに加えた編集の差分を、Kiroに貼り付ける文章として書き出す（図形のコピーではない）">📤 Kiroへ渡す</button><button id="seSave">💾 保存</button>';
+  bar.innerHTML='<button id="seEdit">✏️ 編集</button><div id="seUndoRow" style="display:flex;gap:4px"><button id="seUndo" title="直前の編集を取り消す (⌘Z)">↩︎ 戻す</button><button id="seRedo" title="戻しすぎた時に1つ先へ進める (⌘⇧Z)">↪︎ 進む</button></div><button id="seOpen">📂 開く</button><button id="seFmt">📐 フォーマット</button><button id="seDraft" title="ラフモード：手書きフォント＋ラフ印で「まだ叩き台」を見た目で伝える（表示のみ・データ不変）">✍️ ラフ</button><button id="seFont">🅰️ 書き出しFont</button><button id="seText">🅣 文字</button><button id="seShape">🔷 図形</button><button id="seImg">🖼 画像</button><button id="seTbl">▦ 表</button><button id="seDup" title="選択した図形を同じページに複製する（⌘D）。🎯選択中パネルにも同じボタンがある">⧉ 複製</button><button id="sePaste" title="「📋 コピー」した図形を、いま見ているページの同じ位置に貼る（⌘V）">📋 貼付（同じ位置）</button><button id="seRef" title="選択した図形の場所とHTMLを、AIに貼り付ける文章として書き出す（図形のコピーではない）">📍 場所をAIへ</button><button id="seAi" aria-expanded="false">🧩 AI図解相談</button><button id="seCopy" title="このデッキに加えた編集の差分を、AIに貼り付ける文章として書き出す（図形のコピーではない）">📤 AIへ渡す</button><button id="seSave">💾 保存</button>';
   document.body.appendChild(bar);
 
-  // ---- AI図解相談：選択中ページを外部送信せず、Kiro貼付用プロンプトだけコピー ----
+  // ---- AI図解相談：選択中ページを外部送信せず、AI貼付用プロンプトだけコピー ----
   const aiPanel=document.createElement('div');aiPanel.className='seui';
   aiPanel.style.cssText='display:none;flex-direction:column;gap:6px;background:rgba(74,74,74,.95);padding:9px 10px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2)';
   const aiTitle=document.createElement('div');aiTitle.textContent='🧩 AI図解相談';aiTitle.style.cssText='color:#fff;font:700 14px/1.2 sans-serif';aiPanel.appendChild(aiTitle);
@@ -593,7 +593,7 @@
   }
   draftBtn.onclick=function(){draftApply(!document.getElementById(DRAFT_STYLE_ID));};
   if(document.documentElement.getAttribute('data-draft')==='on')draftApply(true);
-  aiPanel.addEventListener('click',function(e){const action=e.target.getAttribute&&e.target.getAttribute('data-ai');if(!action)return;const c=aiSlideContext();if(!c){alert('対象ページがありません');return;}updateAiLabel();const ideas=action==='ideas';copyText(ideas?aiIdeasPrompt(c):aiRewritePrompt(c),(ideas?'図解案相談':'書き換え依頼')+'のプロンプトをコピーしました。Kiroに貼り付けてください。');});
+  aiPanel.addEventListener('click',function(e){const action=e.target.getAttribute&&e.target.getAttribute('data-ai');if(!action)return;const c=aiSlideContext();if(!c){alert('対象ページがありません');return;}updateAiLabel();const ideas=action==='ideas';copyText(ideas?aiIdeasPrompt(c):aiRewritePrompt(c),(ideas?'図解案相談':'書き換え依頼')+'のプロンプトをコピーしました。AIに貼り付けてください。');});
   // 戻す/進むは同じ行に左右2個で並べる（cssText で消えた flex を後付けで復元）
   ['seUndo','seRedo'].forEach(id=>{const b=bar.querySelector('#'+id);if(b)b.style.flex='1';});
   bar.querySelector('#seUndo').addEventListener('click',()=>doUndo());
@@ -716,7 +716,7 @@
     afterStruct(d);
     return true;
   }
-  window.SlideKit.insertPattern=async function(id){ // 検証・Kiro操作用
+  window.SlideKit.insertPattern=async function(id){ // 検証・AI操作用
     const p=(await loadPatterns()).find(x=>x.id===id.toUpperCase());
     if(!p)throw new Error('型が見つからない: '+id);
     return insertPattern(p);
@@ -784,7 +784,7 @@
     }catch(_){}
     if(insertKitSlide(d.html,kk[0])){
       const n=document.createElement('div');n.className='seui';
-      n.textContent=kk[1]+'（📤Kiroへ渡す か 💾保存 で確定）';
+      n.textContent=kk[1]+'（📤AIへ渡す か 💾保存 で確定）';
       n.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(22,42,66,.95);color:#fff;padding:10px 22px;border-radius:8px;font:600 13px sans-serif;z-index:99999';
       document.body.appendChild(n);setTimeout(()=>n.remove(),3500);
     }
@@ -1058,7 +1058,7 @@
     +'<button data-act="copy" title="コピーする。別のページへ移ってツールバーの「📋 貼付（同じ位置）」か⌘Vで、同じ座標に貼れる（⌘C）">📋 コピー</button></div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:3px"><button data-act="del" title="削除する（Delete）">🗑 削除</button><span style="flex:1"></span></div>'
     // 依頼の枠（data-ask＝イラスト・グラフ・写真）を選んだ時だけ出る。枠の中の依頼文をそのままコピーする（2026-10-14）
-    +'<button data-act="ask" title="この枠の依頼文（何を描いてもらうか・どんなグラフを探すか）をコピーする。画像生成やKiroに貼る" style="display:none">📋 依頼文をコピー</button>'
+    +'<button data-act="ask" title="この枠の依頼文（何を描いてもらうか・どんなグラフを探すか）をコピーする。画像生成やAIに貼る" style="display:none">📋 依頼文をコピー</button>'
     // 絵（SVG）を選んだ時だけ出る。BezierKitで開き、「スライドへ戻す」で差し替わる（2026-10-14）
     +'<button data-act="bezier" title="この絵をBezierKitで開いて編集する。BezierKitの「スライドへ戻す」でこの絵が差し替わる（作業データも絵の中に残る）" style="display:none">✏ BezierKitで編集</button>';
   selbar.insertBefore(actRow,selTitle.nextSibling);
@@ -1147,7 +1147,7 @@
     if(want&&!t)flashSaved('3Dのデータ（GLB）が大きすぎるか形が正しくないので、回せる3Dにしませんでした（絵はそのまま）');
     if(t&&!el.querySelector(':scope > svg'))t=null; // PNG に逃げた絵は回さない
     if(t){el.appendChild(t);el.classList.add('ck3d-live');el.setAttribute('data-ck3d-live','1');if(!el.hasAttribute('data-spin'))el.setAttribute('data-spin',String(res.spin||0));ckSetMetaCam(el,res.cam);ckLoadLive();
-      if(+t.getAttribute('data-bytes')>CK_GLB_WARN)setTimeout(()=>flashSaved('回せる3Dのデータが '+(+t.getAttribute('data-bytes')/1048576).toFixed(1)+'MB あります。HTMLが重くなり、保存やKiroへ渡すのに時間がかかります'),2400);}
+      if(+t.getAttribute('data-bytes')>CK_GLB_WARN)setTimeout(()=>flashSaved('回せる3Dのデータが '+(+t.getAttribute('data-bytes')/1048576).toFixed(1)+'MB あります。HTMLが重くなり、保存やAIへ渡すのに時間がかかります'),2400);}
     else{el.classList.remove('ck3d-live');el.removeAttribute('data-ck3d-live');}
     return !!t;}
   // ck3d-live.js を（まだなら）読み込む。slide-edit.js と同じ場所に置く
@@ -4117,7 +4117,7 @@
     document.querySelectorAll('[data-inserted="1"]:not(.inszone)').forEach(el=>{
       const si=sl.indexOf(el.closest('.slide'))+1;
       const c=el.cloneNode(true);c.style.outline='';c.removeAttribute('data-inserted');c.removeAttribute('contenteditable');
-      // 回せる3Dの GLB（base64・数MB）はパッチに入れない（Kiro に渡す文が長すぎる）。保存（💾）した HTML には入る
+      // 回せる3Dの GLB（base64・数MB）はパッチに入れない（AI に渡す文が長すぎる）。保存（💾）した HTML には入る
       c.querySelectorAll('canvas.ck3d-live-canvas').forEach(x=>x.remove());c.querySelectorAll('template.ck3d-glb').forEach(t=>{t.innerHTML='（GLB '+t.getAttribute('data-bytes')+'バイトは省略。💾保存したHTMLに入っている）';});
       lines.push('[挿入] S'+si+' に追加：\n'+c.outerHTML);
     });
@@ -4148,15 +4148,15 @@
     bgOrig.forEach((o,s)=>{if(!s.isConnected)return;const nb=A(s,'data-bg'),ng=A(s,'data-bg-gradient');if((nb||'')!==(o.bg||'')||(ng||'')!==(o.grad||'')){const si=allSlides().indexOf(s)+1;lines.unshift('[ページ背景] S'+si+' 「'+slideTitleOf(s)+'」→ data-bg '+(nb||'(なし)')+(o.grad&&!ng?'（グラデーション解除・単色化）':''));}});
     // 書き出しFontの切替もパッチに載せる（bodyは差分監視対象外のため個別報告）
     try{if(typeof curFont!=='undefined'&&typeof fontOrig!=='undefined'&&curFont!==fontOrig){lines.unshift('[書き出しFont] '+(FONTS[fontOrig]?FONTS[fontOrig].label:fontOrig)+' → '+(FONTS[curFont]?FONTS[curFont].label:curFont)+'（<body> style の font-family 先頭と <html data-font> を変更）');}}catch(_){}
-    const out=lines.length?'=== スライド編集パッチ（Kiroに貼り付け）===\n'+lines.join('\n\n'):'変更はありません';
-    function done(){alert('編集内容をKiroへ渡す文章をコピーしました（'+lines.length+'件）。Kiroに貼り付けてください。');}
+    const out=lines.length?'=== スライド編集パッチ（AIに貼り付け）===\n'+lines.join('\n\n'):'変更はありません';
+    function done(){alert('編集内容をAIへ渡す文章をコピーしました（'+lines.length+'件）。AIに貼り付けてください。');}
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(out).then(done,fallback);else fallback();
     function fallback(){const ta=document.createElement('textarea');ta.value=out;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();done();}
   };
 
   // ---- 保存（編集UIを除いたクリーンHTMLをダウンロード。画像入りや丸ごと差し替え向け）----
   function refTextOf(list){
-    const out=['=== 選択オブジェクトの参照（Kiroに貼り付けて「これを表にして」等を指示）==='];
+    const out=['=== 選択オブジェクトの参照（AIに貼り付けて「これを表にして」等を指示）==='];
     list.forEach(el=>{
       const c=el.cloneNode(true);if(c.style){c.style.outline='';c.style.outlineOffset='';}c.removeAttribute&&c.removeAttribute('contenteditable');if(c.querySelectorAll)c.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
       const txt=el.textContent.trim().replace(/\s+/g,' ').slice(0,80);
@@ -4170,7 +4170,7 @@
   function copyText(text,msg){function done(){if(msg)alert(msg);}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fb);else fb();function fb(){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();done();}}
   bar.querySelector('#seRef').onclick=function(){
     if(!sels.length){alert('オブジェクトを選択してください');return;}
-    copyText(refTextOf(sels),'場所と内容をコピーしました（'+sels.length+'件）。Kiroに貼り付けて指示してください。');
+    copyText(refTextOf(sels),'場所と内容をコピーしました（'+sels.length+'件）。AIに貼り付けて指示してください。');
   };
 
   // ---- IndexedDB でファイルハンドル永続化（File System Access API） ----
@@ -4194,7 +4194,7 @@
     updateSaveBtn();
   }
   if(location.protocol!=='file:')probePutServer();
-  // 開いた時点のファイル更新時刻。保存前に比べ、開いた後に Kiro や別タブが書き換えていたら確認する（2026-09-27）
+  // 開いた時点のファイル更新時刻。保存前に比べ、開いた後に AI や別タブが書き換えていたら確認する（2026-09-27）
   // 🚫 以前は古い画面のまま保存すると、その間の変更を黙って上書きしていた（PJメモ 7/21 の巻き戻り）
   let knownMtime=null;
   async function fetchMtime(){
@@ -4202,7 +4202,7 @@
   }
   if(location.protocol!=='file:')fetchMtime().then(m=>{knownMtime=m;});
   function confirmOverwrite(){
-    return confirm('このファイルは開いた後に、別の場所（Kiro・別のタブなど）で書き換えられています。\n\n上書きすると、その変更は消えます。上書きしますか？\n（キャンセルして開き直すと最新の内容を読み込めます）');
+    return confirm('このファイルは開いた後に、別の場所（AI・別のタブなど）で書き換えられています。\n\n上書きすると、その変更は消えます。上書きしますか？\n（キャンセルして開き直すと最新の内容を読み込めます）');
   }
   // 起動時に保存済みハンドルを復元（permission確認はしない＝実際に保存する時までダイアログを出さない）
   if(canDirectSave){idbGet(saveKey).then(h=>{if(h)saveHandle=h;updateSaveBtn();}).catch(()=>{});}
@@ -4234,7 +4234,7 @@
     const seenSrc=new Set(),seenCss=new Set();
     doc.querySelectorAll('script[src]').forEach(s=>{const k=s.getAttribute('src');if(seenSrc.has(k))s.remove();else seenSrc.add(k);});
     doc.querySelectorAll('style').forEach(s=>{const k=s.textContent;if(seenCss.has(k))s.remove();else seenCss.add(k);});
-    // 正規化: data-* → style を再生成 (Kiro や手編集で片方だけ変わってもここで揃う)
+    // 正規化: data-* → style を再生成 (AI や手編集で片方だけ変わってもここで揃う)
     normalizeDataStyleSync(doc);
     return '<!DOCTYPE html>\n'+doc.outerHTML;
   }
@@ -4406,7 +4406,7 @@
   window.addEventListener('beforeunload',function(e){
     if(editing&&dirty){
       e.preventDefault();
-      e.returnValue='保存していない編集があります。リロードすると消えます。「📤Kiroへ渡す」または「💾保存」してから移動してください。';
+      e.returnValue='保存していない編集があります。リロードすると消えます。「📤AIへ渡す」または「💾保存」してから移動してください。';
       return e.returnValue;
     }
   });
@@ -4914,7 +4914,7 @@
     fmtReady=!!(window.SLIDEKIT_DEFS && window.SLIDEKIT_DEFS.formats && window.SlideKitFormat);
     if(!fmtReady)console.warn('SlideKit: slidekit-defs.js / slidekit-format.js が読み込めないため 📐フォーマット機能を無効化します (編集機能は通常どおり使えます)');
     const run=HIDE_UI?autoNumberPages:init;
-    // ネイティブ箇条書きを含むデッキは表示用CSSを確保する（Kiroが手書きしたHTMLでもマーカーが出る）
+    // ネイティブ箇条書きを含むデッキは表示用CSSを確保する（AIが手書きしたHTMLでもマーカーが出る）
     const start=function(){ensureListCssIfUsed();run();};
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
     else start();

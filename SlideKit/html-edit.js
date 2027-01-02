@@ -13,7 +13,7 @@
     - 表示 (display block/flex/grid/inline-block/none)
     - flex (direction/gap/justify/align)  ※display:flex時のみ
   を編集できる。localStorage不使用＝HTML本体が唯一の正本。
-  「📋 パッチをコピー」で変更点を Kiro 貼付用テキストとして出力。
+  「📋 パッチをコピー」で変更点を AI 貼付用テキストとして出力。
 ============================================================ */
 (function(){
   if(window.__heInited)return;window.__heInited=true;
@@ -634,7 +634,7 @@ function boot(){
     });
     const text=lines.join('\n');
     navigator.clipboard.writeText(text).then(()=>{
-      alert('パッチをコピーしました\n\nKiroに貼り付けて反映を依頼してください。');
+      alert('パッチをコピーしました\n\nAIに貼り付けて反映を依頼してください。');
     }).catch(()=>{
       prompt('パッチ（Cmd+Cでコピー）:',text);
     });

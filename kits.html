@@ -73,7 +73,7 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 
 </table>
 <p class="links">作例動画　<a href="tools-gallery/sketchkit.mp4?v=3765c73229">キアゲハの標本画</a>　<a href="tools-gallery/cadkit.mp4?v=e9bcb319da">油圧ショベルの可動モデル</a>　<a href="tools-gallery/slidekit.mp4?v=408bb07f7e">油圧シリンダーの断面図を編集</a></p>
-<h2 id="slidekit">SlideKit</h2><a href="SlideKit/pattern-catalog.html"><img alt="SlideKit パターンカタログ" class="shot" loading="lazy" src="kits-img/slidekit.png"/></a><p class="desc">スライドをHTMLで書き、python-pptxでPPTXに変換する。全要素が絶対座標のdata属性を持ち、変換後もPowerPointで文字・色を編集できる。ブラウザ側では✏️モードで移動・色・太字・箇条書き・ページ複製まで直接編集でき、編集結果は「変更をコピー」でKiroに貼り戻す。</p><ul class="fx">
+<h2 id="slidekit">SlideKit</h2><a href="SlideKit/pattern-catalog.html"><img alt="SlideKit パターンカタログ" class="shot" loading="lazy" src="kits-img/slidekit.png"/></a><p class="desc">スライドをHTMLで書き、python-pptxでPPTXに変換する。全要素が絶対座標のdata属性を持ち、変換後もPowerPointで文字・色を編集できる。ブラウザ側では✏️モードで移動・色・太字・箇条書き・ページ複製まで直接編集でき、編集結果は「AIへ渡す」でコピーし、AIへの依頼に使える。</p><ul class="fx">
 <li>雛形コピー→中身差し替えが標準。独自CSSを書かない（PPTX互換が保証される範囲だけ使う）</li>
 <li>選択した文字枠の中をドラッグすると文字列を選択。枠線のドラッグでボックスを移動できます。</li>
 <li>PowerPointネイティブ箇条書き（Enterでマーカー継続・Tabでレベル送り）</li>
@@ -81,7 +81,7 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid #d8dde3;font-size:1
 <li>プレゼン中のポストイットメモ、パターン・図解カタログ同梱</li>
 <li>発表者ビュー（別窓に現在・次・ノート・時計・番号。本窓のページ送りに追従）</li>
 <li>PPTX→HTML の逆取り込み（pptx_to_html.py。他人のデッキを雛形の作法に。画像は images/、ノートは data-notes、変換できない要素は注記）</li>
-<li>図解相談: 「案だけコピー」「書き換え依頼をコピー」でKiroへの依頼文を生成する。外部APIへは送らず、クリップボードに置くだけ</li>
+<li>図解相談: 「案だけコピー」「書き換え依頼をコピー」でAIへの依頼文を生成する。外部APIへは送らず、クリップボードに置くだけ</li>
 
 </ul><p>写真の「トリミング → 丸く切り抜く」でPictureKitの正円選択を使えます。丸枠に写真をドロップして差し替えたり、PictureKitで明るさ・色を調整して同じ枠に戻したりできます。PictureKitの切り抜きを透過PNGで貼り付け、SlideKitで投影時の画素数を確認できます。</p><p class="links"><a href="SlideKit/slide-template.html">雛形</a><a href="SlideKit/pattern-catalog.html">パターン集</a><a href="SlideKit/diagram-catalog.html">図解カタログ</a><span class="chk">検証: python3 SlideKit/run_check.py 対象.html</span></p><h2 id="calckit">CalcKit</h2><a href="CalcKit/index.html"><img alt="藤沢駅前の架空カフェの月次収支" class="shot" loading="lazy" src="kits-img/calckit.png?v=cafe-f911a09217"/></a><p class="desc">エクセルの代わりに使う表計算。式エンジンは自前パーサで、<code>eval</code>を使わない。セル参照・絶対参照・比較・連結に加えてSUM／IF／IFERROR／SUMIFS／VLOOKUP／INDEX・MATCH／EOMONTH／NETWORKDAYS／TEXTなど62関数。正本は<code>.calc.json</code>なので、保存ファイルをそのままKiroに渡して「この表を◯◯にして」で続きを頼める。</p><ul class="fx">
 <li>フィルハンドル（式は相対シフト・連番・日付は+1日）、日付型はExcel互換シリアル値、列ヘッダ右クリックで並べ替え（行内の式が移動に追従）</li>

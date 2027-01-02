@@ -99,6 +99,11 @@ main{flex:1;display:flex;min-height:0}
 #viewport canvas{display:block}
 #busyOverlay{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;background:rgba(18,22,27,.72);backdrop-filter:blur(2px);cursor:wait}
 #busyOverlay[hidden]{display:none}
+#busyOverlay.failed{cursor:default}
+#busyOverlay.failed .busy-spinner,#busyOverlay.failed .busy-track{display:none}
+#busyOverlay.failed .busy-card{grid-template-columns:minmax(240px,420px)}
+#busyRetry{justify-self:start}
+#busyRetry[hidden]{display:none}
 .busy-card{display:grid;grid-template-columns:44px minmax(240px,360px);gap:14px 16px;align-items:center;padding:20px 22px;background:var(--panel);border:1px solid var(--btn-border);color:var(--fg)}
 .busy-spinner{grid-row:1/3;width:38px;height:38px;border:4px solid var(--border);border-top-color:var(--accent-fg);border-radius:50%;animation:busy-spin .8s linear infinite;will-change:transform}
 .busy-title{font-size:18px;font-weight:700}.busy-detail{margin-top:4px;color:var(--muted);font-size:14px;line-height:1.5}
@@ -1324,16 +1329,9 @@ body.heian-photo-active .heian-sky-label{display:none!important}
 .heian-hentsugi .ht-again{padding:10px;background:#fffdf7;color:#5a3d22;border:1px solid #8a7458;border-radius:6px;font-size:16px;cursor:pointer}
 .heian-hentsugi .ht-again:hover{background:#f3ead6}
 </style>
-<script type="importmap">
-{"imports":{
-"three":"https://unpkg.com/three@0.160.0/build/three.module.js",
-"three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/",
-"manifold-3d":"https://unpkg.com/manifold-3d@3.5.1/manifold.js"
-}}
-</script>
-<script src="../平安京/terrain/heian-sites.js?v=__HEIAN_SITES__"></script>
-<script src="../平安京/terrain/heian-people.js?v=__HEIAN_PEOPLE__"></script>
-<script src="../平安京/terrain/heian-robots.js?v=__HEIAN_ROBOTS__"></script>
+<script src="heian-data/heian-sites.js?v=__HEIAN_SITES__"></script>
+<script src="heian-data/heian-people.js?v=__HEIAN_PEOPLE__"></script>
+<script src="heian-data/heian-robots.js?v=__HEIAN_ROBOTS__"></script>
 <script src="forklift-yard/vendor/plperson.js"></script>
 <script src="forklift-yard/driver.js"></script>
 <script src="robots/heian-spider.js?v=__HEIAN_ROBOT_SPIDER_JS__"></script>
@@ -1342,7 +1340,7 @@ body.heian-photo-active .heian-sky-label{display:none!important}
 </head>
 <body>
 <div id="busyOverlay" class="indeterminate" role="status" aria-live="polite" aria-busy="true">
- <div class="busy-card"><span class="busy-spinner" aria-hidden="true"></span><div><div class="busy-title" id="busyTitle">CadKitを起動しています</div><div class="busy-detail" id="busyDetail">3Dエンジンを読み込み中…</div></div><div class="busy-track"><span class="busy-bar" id="busyBar"></span></div></div>
+ <div class="busy-card"><span class="busy-spinner" aria-hidden="true"></span><div><div class="busy-title" id="busyTitle">CadKitを起動しています</div><div class="busy-detail" id="busyDetail">3Dエンジンを読み込み中…</div></div><div class="busy-track"><span class="busy-bar" id="busyBar"></span></div><button id="busyRetry" type="button" hidden>再読み込み</button></div>
 </div>
 <header>
 <div class="brand"><svg class="kit-mark" viewBox="414 291 285 285" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M557.82 294.27C633.96 294.27 695.68 355.99 695.68 432.13C695.68 508.27 633.96 569.99 557.82 569.99C481.68 569.99 419.96 508.27 419.96 432.13C419.96 355.99 481.68 294.27 557.82 294.27ZM447.11 432.13C447.11 493.27 496.68 542.84 557.82 542.84C618.96 542.84 668.52 493.27 668.52 432.13C668.52 370.99 618.96 321.43 557.82 321.43C496.68 321.43 447.11 370.99 447.11 432.13Z"/><path fill="currentColor" d="M586.49 351.44h29.07v224.03h-29.07ZM497.43 291.45h29.07v224.03h-29.07ZM414.48 489.87V460.8h224.03v29.07ZM474.47 403.46V374.4h224.04v29.06Z"/></svg><h1>CadKit</h1></div>
@@ -6993,15 +6991,37 @@ root.CK_AUTOCON=API;
 </script>
 <!--SM-CORE-END-->
 <script type="module">
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {TransformControls} from 'three/addons/controls/TransformControls.js';
-import {toCreasedNormals,mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
-import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
-import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
-import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
-import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+function failCadKitStartup(detail){
+ const overlay=document.getElementById('busyOverlay');
+ overlay.classList.remove('indeterminate');overlay.classList.add('failed');
+ overlay.setAttribute('aria-busy','false');document.body.removeAttribute('aria-busy');
+ document.getElementById('busyTitle').textContent='CadKitを起動できませんでした';
+ document.getElementById('busyDetail').textContent=detail;
+ const retry=document.getElementById('busyRetry');retry.hidden=false;retry.onclick=()=>location.reload();
+}
+function loadCadKitEngine(name,globalName){
+ if(window[globalName])return Promise.resolve(window[globalName]);
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=new URL(`vendor/cadkit/${name}.js`,document.baseURI).href;
+  const finish=()=>{clearTimeout(timer);script.remove();};
+  const fail=()=>{finish();reject(new Error(`vendor/cadkit/${name}.js を読み込めません`));};
+  const timer=setTimeout(fail,15000);
+  script.onerror=fail;
+  script.onload=()=>{if(!window[globalName]){fail();return;}finish();resolve(window[globalName]);};
+  document.head.append(script);
+ });
+}
+const cadKitThree=await loadCadKitEngine('three','CadKitThree').catch(error=>{
+ failCadKitStartup('3D描画の部品が見つかりません。CadKitのフォルダ一式がそろっていることを確認してください。');
+ throw error;
+});
+const {THREE,OrbitControls,TransformControls,toCreasedNormals,mergeGeometries,mergeVertices,
+ SVGLoader,GLTFExporter,LineSegments2,LineSegmentsGeometry,LineMaterial}=cadKitThree;
+window.addEventListener('error',event=>{
+ if(/WebGL/.test(event.message||'')&&!document.getElementById('busyOverlay').hidden)
+  failCadKitStartup('WebGLを使えません。ブラウザーのグラフィック設定を確認してください。');
+});
 /* ==== 2026-11-10 t70c 利用者の調べ 4 の②「ロボごとに動きを別々に直せる仕組み」: 土蜘蛛だけの動き（66個の関数）は CadKit/robots/heian-spider.js、
    鞠の童だけの動き（噴射・滑空・浮き・飛ぶのを見た人 11個）は CadKit/robots/heian-maru.js に移した。ここで組み込んで、同じ名前の const で受け取る＝本体のほかの所はそのまま呼ぶ。
    HEIAN_ROBOT_K＝外のファイルが使う本体の名前。direct は function・import（1回だけ渡す）、getter/setter は let/const（値が変わる・後で決まる）。
@@ -7092,7 +7112,7 @@ let Manifold,MMesh,MANIFOLD_LOAD=null;
 async function ensureManifold(){
  if(Manifold&&MMesh)return true;
  if(!MANIFOLD_LOAD)MANIFOLD_LOAD=(async()=>{
-  const{default:ManifoldModule}=await import('manifold-3d'),wasmM=await ManifoldModule();
+  const engine=await loadCadKitEngine('manifold','CadKitManifold'),wasmM=await engine.create();
   wasmM.setup();Manifold=wasmM.Manifold;MMesh=wasmM.Mesh;return true;
  })().catch(e=>{MANIFOLD_LOAD=null;console.warn('Manifoldを読み込めません',e);return false;});
  return MANIFOLD_LOAD;
@@ -7100,7 +7120,7 @@ async function ensureManifold(){
 // 平安京の正常な焼き込み閲覧はThree.jsだけで動く。CAD編集と焼き込み再生成時だけManifoldを読む。
 const HEIAN_VIEW_HASHES=new Set(['#heiangame','#heianterrain','#skymusic']);
 if(!HEIAN_VIEW_HASHES.has(location.hash)&&!await ensureManifold()){
- alert('CSGエンジン(Manifold)の読み込みに失敗。ネット接続を確認してリロードして');
+ failCadKitStartup('形状演算の部品を初期化できません。CadKitのフォルダ一式がそろっていることを確認してください。');
  throw new Error('Manifoldを初期化できません');
 }
 
@@ -41695,7 +41715,7 @@ const HEIAN_AO=Object.freeze({radius:20,distanceExponent:2,thickness:10,scale:1.
 const heianShadowThrottle={every:Math.max(1,Math.min(6,Number(new URLSearchParams(location.search).get('shadowevery'))||1)),n:0,cast:false};
 let heianAO=null,heianAOLoading=null,heianAOOff=/[?&]ao=0(&|$)/.test(location.search);
 function heianAOEnsure(){if(heianAO||heianAOLoading||heianAOOff)return;
- heianAOLoading=import('three/addons/postprocessing/GTAOPass.js').then(g=>{const s=renderer.getDrawingBufferSize(new THREE.Vector2()),w=s.x,h=s.y;
+ heianAOLoading=Promise.resolve(cadKitThree).then(g=>{const s=renderer.getDrawingBufferSize(new THREE.Vector2()),w=s.x,h=s.y;
   const rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:HEIAN_AO.msaa,depthTexture:new THREE.DepthTexture(w,h)});rt.texture.colorSpace=THREE.SRGBColorSpace;rt.isXRRenderTarget=true;
   const gtao=new g.GTAOPass(scene,camera,Math.max(2,Math.round(w*HEIAN_AO.res)),Math.max(2,Math.round(h*HEIAN_AO.res)));gtao.setGBuffer(rt.depthTexture);
   gtao.updateGtaoMaterial({radius:heianLookC?24:HEIAN_AO.radius,distanceExponent:HEIAN_AO.distanceExponent,thickness:heianLookC?12:HEIAN_AO.thickness,scale:HEIAN_AO.scale,samples:HEIAN_AO.samples});
@@ -41731,10 +41751,10 @@ const HEIAN_GRADE_SHADER={uniforms:{tDiffuse:{value:null},uAmt:{value:1},uNight:
  ' vec2 d=vUv-.5;y*=1.-dot(d,d)*.5;\n'+                              /* 周辺を少し落とす */
  ' gl_FragColor=vec4(clamp(mix(x,y,uAmt),0.,1.),c.a);}'};
 function heianPostEnsure(){if(heianPost||heianPostLoading)return;
- heianPostLoading=Promise.all([import('three/addons/postprocessing/UnrealBloomPass.js'),import('three/addons/postprocessing/SMAAPass.js'),import('three/addons/postprocessing/ShaderPass.js')]).then(([B,Sm,Sp])=>{
+ heianPostLoading=Promise.resolve(cadKitThree).then(({UnrealBloomPass,SMAAPass,ShaderPass})=>{
   const s=renderer.getDrawingBufferSize(new THREE.Vector2()),w=s.x,h=s.y,mk=ms=>{const rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:ms});rt.texture.colorSpace=THREE.SRGBColorSpace;return rt;};
   const a=mk(4);a.isXRRenderTarget=true; /* 画面へ描くのと同じトーンマップ・sRGB のまま的へ描く（AO と同じ考え） */
-  heianPost={a,b:mk(0),bloom:new B.UnrealBloomPass(new THREE.Vector2(w,h),.3,.4,.9),smaa:new Sm.SMAAPass(w,h),grade:new Sp.ShaderPass(HEIAN_GRADE_SHADER),w,h,v:new THREE.Vector2(),frames:0,ms:0};})
+  heianPost={a,b:mk(0),bloom:new UnrealBloomPass(new THREE.Vector2(w,h),.3,.4,.9),smaa:new SMAAPass(w,h),grade:new ShaderPass(HEIAN_GRADE_SHADER),w,h,v:new THREE.Vector2(),frames:0,ms:0};})
   .catch(e=>{console.warn('後処理を読めなかった。後処理なしで続ける',e);heianPostOpt.smaa=heianPostOpt.bloom=heianPostOpt.grade=false;});}
 function heianPostRender(){const o=heianPostOpt;if(!(o.smaa||o.bloom||o.grade)||!heianGameMode)return false;
  if(!heianPost){heianPostEnsure();return false;}
