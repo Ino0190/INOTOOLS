@@ -1077,6 +1077,13 @@ def check_path_mask(module):
     plane2 = np.asarray(module.layer_mask_image(mask2, (200, 200)), dtype=np.float32) / 255
     assert plane2.sum() > plane.sum() * 1.05, "ハンドルを引いても形が変わらない（直線近似になっている）"
 
+    # aggdrawが無い環境でも、同じ曲線がなめらかに塗れる
+    from unittest.mock import patch
+    with patch.dict(sys.modules, {"aggdraw": None}):
+        fallback = np.asarray(module.layer_mask_image(mask2, (200, 200)), dtype=np.float32) / 255
+    assert fallback.sum() > plane.sum() * 1.05 and np.any((fallback > .1) & (fallback < .9))
+    assert np.abs(fallback - plane2).mean() < .004, np.abs(fallback - plane2).mean()
+
     # ③ パス＋ブラシの消しゴムを併用（大枠をパスで取り、内側をブラシで削る）
     mask3, _ = module.normalized_layer_mask({"enabled": True, "path": square, "strokes": [
         {"erase": True, "size": .1, "hardness": 1, "opacity": 1, "points": [[.5, .5]]}]}, 12000)
@@ -1115,7 +1122,7 @@ def check_psd_import(module):
     try:
         import psd_tools  # noqa: F401
     except ImportError:
-        print("PSD_IMPORT_SKIP psd-toolsが未導入（.venv/bin/pip install psd-tools）")
+        print("PSD_IMPORT_SKIP psd-toolsが未導入（.venv/bin/pip install psd-tools==1.10.13）")
         return
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
@@ -3556,9 +3563,33 @@ def check_raw_framing(module):
     print("RAW_FRAMING_OK orientation, bounds, legacy edit coordinates")
 
 
+def check_camera_lookup(module):
+    """曖昧検索で別メーカーの機種を選ばないこと。ARWの撮影情報をPillowなしで読めること。"""
+    for model, expected in (("ZV-E10M2", "ZV-E10"), ("LEICA M11-P", "Leica M11"), ("PENTAX K-1", "Pentax K-1"),
+                            ("PENTAX K-1 Mark II", "PENTAX K-1 Mark II"), ("PENTAX K-3", "Pentax K-3"),
+                            ("RICOH GR III", "Ricoh GR III"), ("SIGMA fp", "Sigma fp")):
+        camera = module.lensfun_camera(model)
+        assert camera is not None and camera.model == expected, (model, camera)
+    assert module.lensfun_camera("iPhone 15 Pro") is None
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "sony.arw"
+        exif = Image.Exif()
+        exif[271], exif[272] = "SONY", "ZV-E10M2"
+        ifd = exif.get_ifd(34665)
+        ifd[37386], ifd[34855], ifd[36867] = 27.0, 200, "2027:01:02 19:00:00"
+        source.write_bytes(exif.tobytes().removeprefix(b"Exif\0\0"))  # 画素のないTIFF＝Pillowでは開けない
+        assert module.camera_model(source) == "ZV-E10M2" and module.match_camera("ZV-E10M2")
+        assert module._source_focal(source) == 27
+        assert module._source_info(source)["iso"] == "ISO 200"
+        from photo_catalog import PhotoCatalog
+        assert PhotoCatalog.metadata(source) == ("ZV-E10M2", "2027-01-02 19:00:00")
+    print("CAMERA_LOOKUP_OK lens database model match, ARW metadata")
+
+
 def main():
     module = load_picturekit()
     check_raw_framing(module)
+    check_camera_lookup(module)
     check_shadow_color(module)
     check_channel_curves(module)
     check_bw_mix(module)

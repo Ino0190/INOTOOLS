@@ -34,7 +34,8 @@ REVISION_FILES = (
     *(f'CadKit/heian-data/heian-{name}.js' for name in ('sites', 'people', 'robots')),
     'SlideKit/slide-edit.js', 'SlideKit/slide-recolor.js', 'SlideKit/html-edit.js', 'CalcKit/calc.js',
 )
-PICTURE_FILES = ('README.md', 'PictureKit.command', 'picturekit.py', 'requirements.txt')
+PICTURE_FILES = ('README.md', 'PictureKit.command', 'picturekit.py', 'photo_catalog.py', 'photo_project.py', 'export_watermark.py',
+                 'focus_stack.py', 'psd_export.py', 'requirements.txt')
 
 
 class QuietHandler(SimpleHTTPRequestHandler):

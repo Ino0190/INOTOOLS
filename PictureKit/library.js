@@ -955,7 +955,7 @@
     }
     $("areaReproof").hidden = s.activeReference !== "proof";
     if (edit.data.pair && !edit.data.offline) input.add(new Option((edit.data.pair.edited ? "ペアJPEG（現像書き出し）　" : "ペアJPEG　") + edit.data.pair.path.split("/").pop(), "paired"));
-    if (!edit.data.offline && /\.(pef|dng)$/i.test(edit.data.name)) input.add(new Option("カメラ内プレビュー", "camera"));
+    if (!edit.data.offline && /\.(pef|dng|arw)$/i.test(edit.data.name)) input.add(new Option("カメラ内プレビュー", "camera"));
     for (const name of Object.keys(saved)) input.add(new Option("別案　" + name, "variant:" + name));
     input.add(new Option("画像ファイル（Lightroomなど）", "file"));
     $("areaMessage").textContent = ""; $("areaFile").value = ""; $("areaFramed").checked = false;

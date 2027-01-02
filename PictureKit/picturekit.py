@@ -17,7 +17,7 @@ import shutil
 import signal
 import sqlite3
 
-from photo_catalog import PhotoCatalog
+from photo_catalog import PhotoCatalog, RAW_EXTENSIONS, read_exif
 import photo_project
 import export_watermark
 import focus_stack
@@ -50,12 +50,13 @@ LENS_PROFILE_DIRS = [
     Path("/Library/Application Support/Adobe/CameraRaw/LensProfiles"),
     Path.home() / "Library/Application Support/Adobe/CameraRaw/LensProfiles",
 ]
-LENS_MAKERS = ("PENTAX", "RICOH", "SIGMA")
+LENS_MAKERS = ("PENTAX", "RICOH", "SIGMA", "SONY", "LEICA")
 _LENS_PROFILES = None
 _LCP_CACHE = {}
 _LENSFUN_DB = None
 _LENSFUN_CACHE = {}
 LENSFUN_PREFIX = "lf:"
+MAKER_KEYS = ("pentax", "ricoh", "sigma", "sony", "leica", "nikon", "canon", "olympus", "panasonic", "fujifilm")
 CAMERA_PROFILE_DIR = Path(
     "/Library/Application Support/Adobe/CameraRaw/CameraProfiles")
 _DCP_CACHE = {}
@@ -94,8 +95,7 @@ FILES = {}
 RECIPES_PATH = ROOT / "recipes.json"  # 旧一括保存（imagesフォルダへ自動移行して廃止）
 _RECIPES_LOCK = threading.RLock()
 MAX_BYTES = 200 * 1024 * 1024
-ALLOWED = {".pef", ".dng", ".jpg", ".jpeg", ".png", ".tif", ".tiff"}
-RAW_EXTENSIONS = {".pef", ".dng"}
+ALLOWED = RAW_EXTENSIONS | {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 TONE_KNEE = 0.75  # linearでここまで恒等。超過分だけ白点(2-TONE_KNEE)へ畳むshoulder
 # ホワイトバランスの係数（wbModel 2）。旧係数は temp .25 / tint R,B .08 G .12
 WB_MODEL = 2
@@ -150,6 +150,12 @@ def run_sips(args, timeout=120):
     return result.stdout
 
 def camera_model(path):
+    if Path(path).suffix.lower() == ".arw":
+        # 新しい機種はmacOSが未対応のことがあるので、ファイルの記録を直接読む
+        try:
+            return str(read_exif(path).get(272) or "").strip("\x00 ")
+        except (OSError, ValueError, SyntaxError):
+            return ""
     try:
         output = run_sips(["-g", "model", str(path)], timeout=30)
         match = re.search(r"^\s*model:\s*(.+?)\s*$", output, re.MULTILINE)
@@ -193,9 +199,8 @@ def _dng_baseline_exposure(path):
 
 def _source_focal(path):
     try:
-        with Image.open(path) as opened:
-            return float(opened.getexif().get_ifd(34665).get(37386, 0) or 0)
-    except (OSError, ValueError, KeyError, TypeError):
+        return float(read_exif(path).get_ifd(34665).get(37386, 0) or 0)
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError):
         return 0.0
 
 
@@ -203,42 +208,41 @@ def _source_info(path):
     """撮影情報（EXIF）を表示用に整形して返す。無い項目は省く。"""
     info = {}
     try:
-        with Image.open(path) as opened:
-            exif = opened.getexif()
-            ifd = exif.get_ifd(34665)
+        exif = read_exif(path)
+        ifd = exif.get_ifd(34665)
 
-            def as_float(tag):
-                try:
-                    return float(ifd.get(tag, 0))
-                except (TypeError, ValueError):
-                    return 0.0
+        def as_float(tag):
+            try:
+                return float(ifd.get(tag, 0))
+            except (TypeError, ValueError):
+                return 0.0
 
-            shutter = as_float(33434)
-            if shutter >= 1:
-                info["shutter"] = f"{shutter:g}秒"
-            elif shutter > 0:
-                info["shutter"] = f"1/{round(1 / shutter)}秒"
-            aperture = as_float(33437)
-            if aperture:
-                info["aperture"] = f"F{aperture:g}"
-            iso = ifd.get(34855)
-            if iso:
-                info["iso"] = f"ISO {int(iso)}"
-            focal = as_float(37386)
-            focal35 = ifd.get(41989)
-            if focal:
-                text = f"{focal:g}mm"
-                if focal35 and abs(int(focal35) - focal) > 1:
-                    text += f"（35mm判 {int(focal35)}mm）"
-                info["focal"] = text
-            date = ifd.get(36867) or exif.get(306)
-            if date:
-                info["date"] = re.sub(r"^(\d{4}):(\d{2}):(\d{2})", r"\1/\2/\3",
-                                      str(date))
-            lens = ifd.get(42036)
-            if lens and str(lens).strip():
-                info["lens"] = str(lens).strip()
-    except (OSError, ValueError, KeyError, TypeError):
+        shutter = as_float(33434)
+        if shutter >= 1:
+            info["shutter"] = f"{shutter:g}秒"
+        elif shutter > 0:
+            info["shutter"] = f"1/{round(1 / shutter)}秒"
+        aperture = as_float(33437)
+        if aperture:
+            info["aperture"] = f"F{aperture:g}"
+        iso = ifd.get(34855)
+        if iso:
+            info["iso"] = f"ISO {int(iso)}"
+        focal = as_float(37386)
+        focal35 = ifd.get(41989)
+        if focal:
+            text = f"{focal:g}mm"
+            if focal35 and abs(int(focal35) - focal) > 1:
+                text += f"（35mm判 {int(focal35)}mm）"
+            info["focal"] = text
+        date = ifd.get(36867) or exif.get(306)
+        if date:
+            info["date"] = re.sub(r"^(\d{4}):(\d{2}):(\d{2})", r"\1/\2/\3",
+                                  str(date))
+        lens = ifd.get(42036)
+        if lens and str(lens).strip():
+            info["lens"] = str(lens).strip()
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError):
         pass
     return info
 
@@ -271,8 +275,23 @@ def lensfun_camera(model):
     db = lensfun_db()
     if db is None or not model:
         return None
-    cameras = db.find_cameras(None, model, loose_search=True)
-    return cameras[0] if cameras else None
+    def key(name):
+        return re.sub(r"[^a-z0-9]", "", name.casefold())
+
+    wanted = key(model)
+    cameras = [(key(c.model), c) for c in db.find_cameras(None, model, loose_search=True)]
+    # 曖昧検索の先頭は別メーカーのことがある（ZV-E10M2→OLYMPUS E-M10）。同名か、
+    # 名前の前半が一致する前世代・派生機（ZV-E10、M11-P→M11）だけを使う
+    for name, camera in cameras:
+        if wanted == name or wanted.endswith(name) and wanted[:-len(name)] in MAKER_KEYS:
+            return camera
+    bare = next((wanted[len(m):] for m in MAKER_KEYS if wanted.startswith(m)), wanted)
+    near = [(len(name), camera) for name, camera in
+            ((next((n[len(m):] for m in MAKER_KEYS if n.startswith(m)), n), c) for n, c in cameras)
+            if len(name) >= 2 and bare.startswith(name)
+            # K-1とK-10Dのような、数字の途中での一致は別機種
+            and not (name[-1].isdigit() and bare[len(name):len(name)+1].isdigit())]
+    return max(near, key=lambda pair: pair[0])[1] if near else None
 
 
 def lensfun_lenses(model):
@@ -934,6 +953,15 @@ def decode_linear(source, item=None):
                         item["rawFraming"] = framing
                     if framing == "camera":
                         return framed, gain
+            if (source.suffix.lower() == ".arw" and sizes.crop_width and sizes.crop_height
+                    and sizes.flip in (3, 5, 6)):
+                # 余白の位置は横位置の座標で入っているので、縦位置では回してから切る
+                framed = crop_oriented_raw(linear, sizes, (
+                    max(0, sizes.crop_left_margin - sizes.left_margin),
+                    max(0, sizes.crop_top_margin - sizes.top_margin),
+                    sizes.crop_width, sizes.crop_height))
+                if framed is not None:
+                    return framed, gain
             left = max(0, sizes.crop_left_margin - sizes.left_margin)
             top = max(0, sizes.crop_top_margin - sizes.top_margin)
             width = sizes.crop_width or sizes.width
@@ -3521,7 +3549,7 @@ def import_psd_layers(data, document=False):
         from psd_import import import_psd
     except ImportError as error:
         raise ValueError("PSD読み込みには psd-tools が必要です"
-                         "（PictureKit/.venv/bin/pip install psd-tools）") from error
+                         "（PictureKit/.venv/bin/pip install psd-tools==1.10.13）") from error
     try:
         return import_psd(data, store_layer_image, max_layers=65 if document else 64, include_hidden=document)
     except ValueError:
@@ -3691,10 +3719,41 @@ def normalized_layer_mask(raw, budget):
             "pathFeather": min(100.0, positive_number(raw, "pathFeather", 0))}, used
 
 
+def flatten_bezier(path, width, height):
+    """閉じたベジェを、画素の大きさに見合う細かさの点列にする。"""
+    points = []
+    for index, a in enumerate(path):
+        b = path[(index + 1) % len(path)]
+        nodes = np.array([[a["x"], a["y"]], [a["outX"], a["outY"]],
+                          [b["inX"], b["inY"]], [b["x"], b["y"]]]) * (width - 1, height - 1)
+        straight = np.array_equal(nodes[0], nodes[1]) and np.array_equal(nodes[2], nodes[3])
+        length = np.hypot(*np.diff(nodes, axis=0).T).sum()
+        steps = 1 if straight else int(min(1000, max(8, length / 2)))
+        t = np.arange(steps)[:, None] / steps
+        points.append(nodes[0] * (1-t)**3 + nodes[1] * 3*t*(1-t)**2
+                      + nodes[2] * 3*t**2*(1-t) + nodes[3] * t**3)
+    return np.concatenate(points)
+
+
+def polygon_coverage(points, size, scale=4):
+    """多角形をアンチエイリアス付きで塗る。大きな画像でもメモリを使わないよう帯ごとに描く。"""
+    width, height = size
+    image = Image.new("L", size, 0)
+    for top in range(0, height, 256):
+        rows = min(256, height - top)
+        if points[:, 1].max() < top - 1 or points[:, 1].min() > top + rows + 1:
+            continue
+        band = Image.new("L", (width * scale, rows * scale), 0)
+        shifted = (points - (0, top)) * scale - .5
+        ImageDraw.Draw(band).polygon([tuple(p) for p in shifted], fill=255)
+        image.paste(band.reduce(scale), (0, top))
+    return image
+
+
 def bezier_fill_plane(path, size, feather=0):
     """ベジェパス（mnode列）を size のグレースケール重み面に塗る。
     🔑 aggdraw でベジェを直接塗る＝多角形近似より境界がなめらか（切り抜きの縁に効く）。
-    aggdraw が無い環境では flattenPath 相当の多角形で代替する。"""
+    aggdraw が無い環境では、曲線を細かい線分に分けて4倍の細かさで塗る。"""
     width, height = size
     image = Image.new("L", size, 0)
     try:
@@ -3716,9 +3775,7 @@ def bezier_fill_plane(path, size, feather=0):
         draw.path(outline, aggdraw.Brush(255))
         draw.flush()
     except ImportError:
-        points = [(n["x"] * (width - 1), n["y"] * (height - 1)) for n in path]
-        if len(points) >= 3:
-            ImageDraw.Draw(image).polygon(points, fill=255)
+        image = polygon_coverage(flatten_bezier(path, width, height), size)
     if feather > 0:
         image = image.filter(ImageFilter.GaussianBlur(
             feather / 100 * max(width, height) * .05))
@@ -4236,9 +4293,8 @@ def _source_exif(item):
     makernote等の巨大ブロックはJPEGの64KB上限を超えるため、主要タグだけの
     最小EXIF（Image.Exif）を組み立てる。無ければNone。"""
     try:
-        with Image.open(item["source"]) as opened:
-            source = opened.getexif()
-            source_ifd = source.get_ifd(34665)
+        source = read_exif(item["source"])
+        source_ifd = source.get_ifd(34665)
         exif = Image.Exif()
         for tag in (271, 272, 306, 315, 33432):  # Make/Model/日時/作者/著作権
             if tag in source:

@@ -141,6 +141,9 @@ MCPの `picturekit_catalog` は登録フォルダ・星・採否・検索語で�
 - PENTAX K-3（PEF / DNG）
 - RICOH GR III（DNG）
 - SIGMA fp（DNG）
+- SONY ZV-E10M2（ARW）
+
+ほかのソニー機のARWや、ほかのカメラのDNGも開ける場合があるが、色と撮影範囲は確かめていない。
 
 ## 起動
 
@@ -214,6 +217,7 @@ K-3のフルサイズPEFとSIGMA fpの対象DNGは、プレビューと書き出
 - 読み込んだレイヤー素材は初版ではcanonical 8bit sRGB PNGへ変換
 - 内部・16bit TIFFはencoded sRGBで、広色域・CMYKには未対応
 - DCP／LCPはMac上のAdobe Camera Raw資産の有無で利用可能範囲が変わる
+- ZV-E10M2はISO200の実写ARW1枚で、6192×4128の撮影範囲・明るさ・撮影情報をカメラ内JPEGと照合済み。高感度とほかの圧縮方式は未確認。
 - 初代K-1は実機DNGから7360×4912のJPEG書き出しを検証済み。GR IIIは同一カットのDNGとAdobe書き出しを6000×4000で比較済み。K-1 Mark IIのDNG（7360×4912）、K-3のDNG・PEF（6016×4000）、SIGMA fpの6K・14bit DNG（6000×4000）は、実機検体でカメラ内JPEGと同じ寸法で書き出せる。Apple現像とは各検体の測定点で画素位置も一致した。比較図と測定条件は `validation/raw-camera-checks/README.md` にある。
 
 ## PhotoshopへのPSD書き出し
@@ -225,7 +229,7 @@ K-3のフルサイズPEFとSIGMA fpの対象DNGは、プレビューと書き出
 - 両方ともPSD v1、8bit RGB、sRGBプロファイル付き。各辺30,000px・ファイル2GBが上限。PictureKitでRAW現像や調整値を後から変更するには「元写真・素材を含めて作品を保存」を使う。
 
 ## PSDの読み込み
-Photoshopで作った既存データを取り込む。`psd-tools` が必要（`.venv/bin/pip install psd-tools`）。
+Photoshopで作った既存データを取り込む。`psd-tools` が必要（`.venv/bin/pip install psd-tools==1.10.13`）。
 「写真を開く」でPSDを選ぶと、元のキャンバス寸法の新しい作品が開く。既存の写真に追加するには「画像編集」→「レイヤー」→「＋PSDのレイヤーを読み込む」を使う。この場合、全体調整は追加先の作品全体に作用する。
 
 取り込めるもの

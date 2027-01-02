@@ -46,7 +46,7 @@ def common_pixels(picture, reference, offset=None):
 
 def compare(raw, export, destination, *, offset=None):
     if raw.suffix.lower() not in picturekit.RAW_EXTENSIONS:
-        raise ValueError("PEFまたはDNGを指定してください")
+        raise ValueError("PEF・DNG・ARWのどれかを指定してください")
     raw_meta = capture_info(raw)
     if export is None:
         with rawpy.imread(str(raw)) as source:

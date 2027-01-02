@@ -11,6 +11,10 @@ import tifffile
 from PIL import Image
 
 
+# 現像できるRAW。機種を増やすときはここに足す（index.htmlのacceptとIMAGE_EXTも）
+RAW_EXTENSIONS = {".pef", ".dng", ".arw"}
+
+
 # Only global adjustments that can be carried to a different composition.
 DEVELOP_GROUPS = {
     "tone": ("明暗", ("contrast", "highlights", "shadows", "whites", "blacks")),
@@ -27,15 +31,32 @@ DEVELOP_GROUPS = {
 }
 
 
+def read_exif(path):
+    """撮影情報をPillowのExifで返す。ARWはPillowが画像として開けないため、
+    ファイル先頭のTIFF部分だけを読む。"""
+    path = Path(path)
+    if path.suffix.lower() == ".arw":
+        with path.open("rb") as stream:
+            head = stream.read(1024 * 1024)
+        if head[:4] not in (b"II*\0", b"MM\0*"):
+            raise OSError("ARWの撮影情報を読めません")
+        exif = Image.Exif()
+        exif.load(b"Exif\0\0" + head)
+        return exif
+    with Image.open(path) as image:
+        exif = image.getexif()
+        exif.get_ifd(34665)  # ファイルを閉じる前に読み込んでおく
+        return exif
+
+
 def capture_info(path, *, fallback_date=False):
     """Read camera and capture time without decoding sensor pixels."""
     try:
-        with Image.open(path) as image:
-            exif = image.getexif()
-            model, software = exif.get(272), exif.get(305)
-            date = exif.get_ifd(34665).get(36867) or (exif.get(306) if fallback_date else None)
+        exif = read_exif(path)
+        model, software = exif.get(272), exif.get(305)
+        date = exif.get_ifd(34665).get(36867) or (exif.get(306) if fallback_date else None)
     except (OSError, SyntaxError, ValueError):
-        if path.suffix.lower() not in (".dng", ".pef"):
+        if path.suffix.lower() not in RAW_EXTENSIONS:
             raise
         # Some PEF sensor images cannot be opened by Pillow. Their TIFF tags are still readable.
         with tifffile.TiffFile(path) as raw:
@@ -140,7 +161,7 @@ class PhotoCatalog:
                             (previous["stamp"],previous["size"]) == (stat.st_mtime_ns,stat.st_size)):
                         # Repair legacy RAW metadata on rescan without rehashing unchanged originals.
                         camera = previous["camera"] or ""
-                        if path.suffix.lower() in (".dng",".pef") and (not camera or "\x00" in camera):
+                        if path.suffix.lower() in RAW_EXTENSIONS and (not camera or "\x00" in camera):
                             camera, date = self.metadata(path)
                             db.execute("UPDATE photos SET camera=?, date=? WHERE id=?", (camera,date,previous["photo"]))
                         continue
@@ -241,8 +262,8 @@ class PhotoCatalog:
                 JOIN catalog_media m ON m.photo=p.id LEFT JOIN jpeg_software sw ON sw.fingerprint=m.fingerprint GROUP BY f.path || '/' || p.relative"""):
             path = Path(row["path"])
             ext = path.suffix.lower()
-            if ext in (".pef", ".dng", ".jpg", ".jpeg"):
-                groups[path.stem.casefold()][0 if ext in (".pef", ".dng") else 1].append(dict(row))
+            if ext in RAW_EXTENSIONS | {".jpg", ".jpeg"}:
+                groups[path.stem.casefold()][0 if ext in RAW_EXTENSIONS else 1].append(dict(row))
         choices = {r["raw_path"]: r for r in db.execute("SELECT * FROM photo_pairs")}
         details, owners = {}, {}
         for raws, jpegs in groups.values():

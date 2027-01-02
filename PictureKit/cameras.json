@@ -28,5 +28,11 @@
     "name": "SIGMA fp",
     "models": ["SIGMA fp"],
     "formats": ["DNG"]
+  },
+  {
+    "id": "sony-zv-e10m2",
+    "name": "SONY ZV-E10M2",
+    "models": ["ZV-E10M2"],
+    "formats": ["ARW"]
   }
 ]

@@ -41,7 +41,7 @@ from . import _files
 
 PICTUREKIT = "PictureKit"
 PORTS = range(8765, 8785)
-ALLOWED_EXT = {".pef", ".dng", ".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+ALLOWED_EXT = {".pef", ".dng", ".arw", ".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 _FMT_EXT = {"jpeg": "jpg", "jpg": "jpg", "png": "png",
             "tiff": "tif", "tiff16": "tif"}
 

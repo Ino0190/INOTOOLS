@@ -145,7 +145,7 @@ button:hover,.filebtn:hover{background:#353535}.primary{background:#5d503f;borde
 <div class="app">
 <aside>
   <h2>ライブラリ</h2>
-  <label class="filebtn">RAW／写真を開く<input id="file" type="file" multiple accept=".pef,.dng,.jpg,.jpeg,.png,.tif,.tiff,.psd"></label>
+  <label class="filebtn">RAW／写真を開く<input id="file" type="file" multiple accept=".pef,.dng,.arw,.jpg,.jpeg,.png,.tif,.tiff,.psd"></label>
   <label class="filebtn" style="margin-top:6px">フォルダを開く<input id="folder" type="file" webkitdirectory></label>
   <button id="showCatalog" style="width:100%;margin-top:6px">写真カタログ（選別・比較・合成）</button>
   <label class="filebtn" style="margin-top:6px">作品を開く<input id="projectFile" type="file" accept=".picturekit.zip,.zip"></label>
@@ -171,7 +171,7 @@ button:hover,.filebtn:hover{background:#353535}.primary{background:#5d503f;borde
   <div id="photoInfo" class="photoinfo">写真を開くと表示されます。</div>
 </aside>
 <main class="stage" id="stage">
-  <div class="empty" id="empty"><strong>写真をドロップ</strong>PEF / DNG / JPEG / PNG / TIFF</div>
+  <div class="empty" id="empty"><strong>写真をドロップ</strong>PEF / DNG / ARW / JPEG / PNG / TIFF</div>
   <div id="actualSpace"><canvas id="preview"></canvas><div id="layerSurface"></div></div>
   <canvas id="overlay"></canvas>
 </main>
@@ -481,7 +481,7 @@ button:hover,.filebtn:hover{background:#353535}.primary{background:#5d503f;borde
   <p id="status">写真を開いてください。</p>
 </aside>
 </div>
-<input id="topFile" type="file" multiple accept=".pef,.dng,.jpg,.jpeg,.png,.tif,.tiff,.psd" hidden>
+<input id="topFile" type="file" multiple accept=".pef,.dng,.arw,.jpg,.jpeg,.png,.tif,.tiff,.psd" hidden>
 <style>
 .right{padding:12px 12px;background:#161616}.right h2{font-size:16px;letter-spacing:.02em;margin-bottom:8px}
 .paneltabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px}.paneltabs button{font-size:14px;padding:8px 4px;color:#999;background:#1d1d1d;border-color:#343434}.paneltabs button.on{background:#3a332a;border-color:#6b5d49;color:#f0e3cd}.paneltabs button:focus-visible{outline:1px solid #c9b48e;outline-offset:1px}
@@ -1998,9 +1998,9 @@ $("export").onclick=async()=>{
  }catch(error){$("status").textContent=friendly(error);}finally{clearBusy($("export"));$("export").disabled=false;}};
 ["dragenter","dragover"].forEach(type=>$("stage").addEventListener(type,e=>{e.preventDefault();$("stage").classList.add("drag");}));
 ["dragleave","drop"].forEach(type=>$("stage").addEventListener(type,e=>{e.preventDefault();$("stage").classList.remove("drag");}));
-const IMAGE_EXT=/\.(pef|dng|jpg|jpeg|png|tif|tiff)$/i;
+const IMAGE_EXT=/\.(pef|dng|arw|jpg|jpeg|png|tif|tiff)$/i;
 function openMany(files){const list=[...files].filter(f=>f&&IMAGE_EXT.test(f.name)&&!f.name.startsWith(".")).sort((a,b)=>a.name.localeCompare(b.name,"ja"));
- if(!list.length){$("status").textContent="対応形式（PEF/DNG/JPEG/PNG/TIFF）が見つかりません";return;}
+ if(!list.length){$("status").textContent="対応形式（PEF/DNG/ARW/JPEG/PNG/TIFF）が見つかりません";return;}
  if(list.length>20&&!confirm(list.length+"枚あります。RAWは1枚に数秒かかります。開きますか？"))return;
  openFiles(list);}
 $("folder").addEventListener("change",e=>{openMany(e.target.files);e.target.value="";});
